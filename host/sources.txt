@@ -1,0 +1,9 @@
+2dpolys 2dtextures aicrashandburn aidogfight aiexogenon aifire aifleshmorph
+aifollow aiformation aiidle aikillmine ailib aimain aimovet aipingoff aipsycho
+airetreat aiscan aispline bgobjects botai_actions botai_path botai_sensors bsp
+camera collision compobjects config controls demo enemies extforce file goal
+input_sdl lights lines loadsave main main_sdl math_error mload models
+multiplayer mxaload mxload networking new3d node oct2 pickups polys primary
+private_address quat restart rtlight screenpolys secondary sfx ships
+singleplayer skin sphere spotfx stats teleport text timer title tload transexe
+trigarea triggers util visi water xmem

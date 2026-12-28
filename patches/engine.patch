@@ -1,0 +1,610 @@
+diff --git a/aispline.c b/aispline.c
+index 21a125c..673178f 100755
+--- a/aispline.c
++++ b/aispline.c
+@@ -77,6 +77,8 @@ void AI_SPLINE_FOLLOWPATH( register ENEMY * Enemy )
+ 	Node4 = (NODE*)Enemy->SplineNode4;
+ 
+ 
++	if( !Node1 || !Node2 || !Node3 || !Node4 ) return; // a path that ends: Remastered's stableizers
++
+ 	WantedDistance = (EnemyTypes[Enemy->Type].MaxMoveRate*0.65F) * framelag;
+ 
+ 	Tstep = ( WantedDistance / DistanceVector2Vector( &Node2->Pos , &Node3->Pos ) ) * 0.1F;
+@@ -106,6 +108,7 @@ void AI_SPLINE_FOLLOWPATH( register ENEMY * Enemy )
+ 			
+ 			Enemy->SplineNode4 = (void*) FindSuitableSplineNodeRandom( Enemy->Object.NodeNetwork ,Node3 , Node1 , Node2 , Node3 , NULL );
+ 			Node4 = (NODE*)Enemy->SplineNode4;
++			if( !Node1 || !Node2 || !Node3 || !Node4 ) return;
+ 			Tstep = ( WantedDistance / DistanceVector2Vector( &Node2->Pos , &Node3->Pos ) ) * 0.1F;
+ 
+ 			if( Node3 && (Node3->Flags&NODE_TERMINATE) )
+diff --git a/bsp.c b/bsp.c
+index 93f576d..c14a01a 100755
+--- a/bsp.c
++++ b/bsp.c
+@@ -300,6 +300,9 @@ bool Bspload( char * Filename, BSP_HEADER *Bsp_Header )
+ 			return false;
+ 		}
+ 	}
++#ifdef HOST_CHECK
++	host_end( "bsp", Filename, Buffer - OrgBuffer );
++#endif
+ 	free( OrgBuffer );
+ 
+ #endif
+diff --git a/enemies.c b/enemies.c
+index c6386bf..de17b0b 100755
+--- a/enemies.c
++++ b/enemies.c
+@@ -4292,6 +4292,8 @@ bool PreLoadEnemies( void )
+ 			fread( &Formationlink, sizeof( int16_t ), 1, fp );
+ 			fread( &GenerationDelay, sizeof( float ), 1, fp );
+ 
++			if( ModelNum >= MAX_ENEMY_TYPES ) continue; // Remastered: enemies of the N64 game
++
+ 			if( EnemyTypes[ ModelNum ].ModelFilename[ 0 ] )
+ 			{
+ 
+@@ -4305,7 +4307,7 @@ bool PreLoadEnemies( void )
+ 
+ 						if( DupModel != (u_int16_t) -1 )
+ 						{
+-							EnemyTypes[ ModelNum ].ModelNumber = DupModel;
++							EnemyTypes[ ModelNum ].ModelNumber = DupModel; { extern bool BikerNeeded[]; int k; for( k = 0; k <= ModelNames[ DupModel ].LOD; k++ ) { BikerNeeded[ DupModel + k ] = true; ModelNames[ DupModel + k ].LoadEnable = true; } }
+ 						}
+ 						else
+ 						{
+@@ -4349,7 +4351,7 @@ bool PreLoadEnemies( void )
+ 
+ 							if( DupModel != (u_int16_t) -1 )
+ 							{
+-								EnemyTypes[ ModelNum ].ModelNumber = DupModel;
++								EnemyTypes[ ModelNum ].ModelNumber = DupModel; { extern bool BikerNeeded[]; int k; for( k = 0; k <= ModelNames[ DupModel ].LOD; k++ ) { BikerNeeded[ DupModel + k ] = true; ModelNames[ DupModel + k ].LoadEnable = true; } }
+ 							}
+ 							else
+ 							{
+@@ -4503,6 +4505,7 @@ bool LoadEnemies( void )
+ 			fread( &Formationlink, sizeof( int16_t ), 1, fp );
+ 			fread( &GenerationDelay, sizeof( float ), 1, fp );
+ 
++			if( EnemyType >= MAX_ENEMY_TYPES ) { if( getenv( "HOST_CHECK" ) ) fprintf( stderr, "SKIP type %d mod %d\n", EnemyType, (int16_t) TriggerMod ); continue; } // Remastered: enemies of the N64 game
+ 			ModelNum = EnemyType;
+ 
+ 			if( (EnemyType != ENEMY_Boss_Exogenon) || (Exogenon_Num_StartPos == 0) )
+diff --git a/main.c b/main.c
+index 7ef8157..7f592e2 100644
+--- a/main.c
++++ b/main.c
+@@ -405,8 +405,8 @@ extern bool InitScene(void);
+ extern BYTE MyGameStatus;
+ 
+ #include "mload.h"
+-extern RENDEROBJECT Portal_Execs[ MAXGROUPS ];
+-extern RENDEROBJECT Skin_Execs[ MAXGROUPS ];
++extern RENDEROBJECT Portal_Execs[ 1 ];
++extern RENDEROBJECT Skin_Execs[ 1 ];
+ extern RENDEROBJECT RenderBufs[4];
+ 
+ static bool AppInit( char * lpCmdLine )
+diff --git a/main_sdl.c b/main_sdl.c
+index 2fa3292..5a02d52 100644
+--- a/main_sdl.c
++++ b/main_sdl.c
+@@ -50,9 +50,11 @@ bool sdl_init( void )
+ 	BPP should be left alone to match whatever the desktop is at.
+ */
+ 
+-#define NUMBER_MODES 19
++#define NUMBER_MODES 21
+ render_display_mode_t video_modes[NUMBER_MODES] = {
+ {0,0}, // current video mode of the desktop
++{400,240}, // badge
++{800,480}, // badge, full
+ {640,480},
+ {800,600}, // default window mode
+ {1024,768},
+diff --git a/mload.c b/mload.c
+index 652fadf..e459c09 100755
+--- a/mload.c
++++ b/mload.c
+@@ -284,11 +284,16 @@ void FixUV( LPTRIANGLE Tri, LPLVERTEX Vert, u_int16_t Tpage, LPLVERTEX Orig_Vert
+ 
+ 
+ void
+-FixUV_Anim( POLYANIM *PolyAnim, LPLVERTEX Vert, LPLVERTEX Orig_Vert )
++FixUV_Anim( POLYANIM *PolyAnim, LPLVERTEX Vert, LPLVERTEX Orig_Vert, int max_vert )
+ {
+ 	int vnum, frame, vi;
+ 	TANIMUV *UV;
+ 
++	// Remastered, biolab and temple: points of a texture animation that the part does not have
++	for ( vnum = 0; vnum < PolyAnim->vertices; vnum++ )
++		if ( PolyAnim->vert[ vnum ] < 0 || PolyAnim->vert[ vnum ] >= max_vert )
++			PolyAnim->vertices = 0;
++
+ 	UV = PolyAnim->UVs;
+ 	for ( frame = 0; frame < PolyAnim->frames; frame++ )
+ 	{
+@@ -1091,7 +1096,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
+ 							TanimUV++;
+ 						}
+ 						Buffer = ( char * ) FloatPnt;
+-						FixUV_Anim( PolyAnim, lpLVERTEX, Mloadheader->Group[group].originalVerts[execbuf] );
++						FixUV_Anim( PolyAnim, lpLVERTEX, Mloadheader->Group[group].originalVerts[execbuf], Mloadheader->Group[group].num_verts_per_execbuf[execbuf] );
+ 						PolyAnim++;
+ 					}
+ 
+@@ -1177,6 +1182,9 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
+ 
+ 	DebugPrintf( "Mload: %d colourkey triangles found\n", colourkey );
+ 	// Mloadheader is valid and can be executed...
++#ifdef HOST_CHECK
++	host_end( "mxv", Filename, Buffer - Mloadheader->OrgAddr );
++#endif
+ 	Mloadheader->state = true;
+ 
+ #if MXV_VERSION_NUMBER < 3
+@@ -1296,6 +1304,7 @@ ReleaseMloadheader( MLOADHEADER * Mloadheader )
+ 
+ 		for (i = 0; i < Mloadheader->Group[group].num_execbufs; i++)
+ 		{
++			free( Mloadheader->Group[group].originalVerts[i] ); Mloadheader->Group[group].originalVerts[i] = NULL;
+ 			FSReleaseRenderObject((RENDEROBJECT*)&(Mloadheader->Group[group].renderObject[i]));
+ 
+ 			if ( Mloadheader->Group[group].colour_cell_pnt[i] )
+diff --git a/models.c b/models.c
+index 33335cb..7ac722e 100755
+--- a/models.c
++++ b/models.c
+@@ -6373,6 +6373,7 @@ void SetShipsVisibleFlag( void )
+ 	}
+ }
+ 
++bool BikerNeeded[ MAXMODELHEADERS ]; // an enemy of this level uses it
+ /*===================================================================
+ 	Procedure	:	Enable and Disable Models dependant on
+ 				:	Level/Game mode
+@@ -6383,7 +6384,24 @@ void EnableRelavantModels( MODELNAME * ModelNamesPtr )
+ {
+ 	if( !ModelNamesPtr ) return;
+ 	if( ModelNamesPtr != &ModelNames[0] ) return;
++	{ // the bikers that nobody rides: ten models each, with and without stealth
++		extern int16_t SelectedBike;
++		int i, bike = -1, stage = 0;
++		bool single = ( ChangeLevel_MyGameStatus == STATUS_SinglePlayer ) || ( ChangeLevel_MyGameStatus == STATUS_PostStartingSinglePlayer ) ||
++			( ChangeLevel_MyGameStatus == STATUS_TitleLoadGamePostStartingSinglePlayer );
++		for( i = 0; i < MAXMODELHEADERS && ModelNamesPtr[ i ].Name[ 0 ]; i++ )
++		{
++			char *dot = strstr( ModelNamesPtr[ i ].Name, "400.mxa" );
++			if( dot && ++stage % 2 == 1 ) bike++;
++			if( bike >= 0 && ModelNamesPtr[ i ].DoIMorph && ( strstr( ModelNamesPtr[ i ].Name, "00.mxa" ) || strstr( ModelNamesPtr[ i ].Name, "050.mxa" ) ) && !strstr( ModelNamesPtr[ i ].Name, "wave" ) )
++			{
++				if( single && getenv( "HOST_ENDS" ) ) fprintf( stderr, "BIKER %d %s %d\n", bike, ModelNamesPtr[ i ].Name, bike != SelectedBike % MAXBIKETYPES );
++				ModelNamesPtr[ i ].LoadEnable = !single || bike == SelectedBike % MAXBIKETYPES || BikerNeeded[ i ];
++			}
++		}
++	}
+ 
++	memset( BikerNeeded, 0, sizeof( BikerNeeded ) );
+ 	if( ( ChangeLevel_MyGameStatus == STATUS_SinglePlayer ) ||
+ 		( ChangeLevel_MyGameStatus == STATUS_PostStartingSinglePlayer ) ||
+ 		( ChangeLevel_MyGameStatus == STATUS_TitleLoadGamePostStartingSinglePlayer) )
+diff --git a/models.h b/models.h
+index c0dd634..fd01120 100755
+--- a/models.h
++++ b/models.h
+@@ -20,7 +20,7 @@
+ #define MAXNUMOFMODELS		1024
+ #define NUMOFTITLEMODELS	32
+ #define NUM_INTERLEVEL_MODELS 17
+-#define	MAXMODELHEADERS		1024
++#define	MAXMODELHEADERS		640
+ #define	ORBIT_RADIUS		( 256 * GLOBAL_SCALE )
+ #define	MAXMODELSPOTFX		10
+ 
+diff --git a/mxaload.c b/mxaload.c
+index 1ba5f53..629e482 100755
+--- a/mxaload.c
++++ b/mxaload.c
+@@ -745,6 +745,9 @@ bool Mxaload( char * Filename, MXALOADHEADER * Mxaloadheader, bool StoreTriangle
+ 
+ 	if ( colourkey )
+ 		DebugPrintf( "Mxaload: %d colourkey triangles found\n", colourkey );
++#ifdef HOST_CHECK
++	host_end( "mxa", Filename, Buffer - Mxaloadheader->OrgAddr );
++#endif
+ 	// Mxaloadheader is valid and can be executed...
+ 	Mxaloadheader->state = true;
+ 	return( true );
+@@ -807,6 +810,7 @@ void ReleaseMxaloadheader( MXALOADHEADER * Mxaloadheader )
+ 	{
+ 	    for (i = 0; i < Mxaloadheader->Group[group].num_execbufs; i++)
+ 		{
++			free( Mxaloadheader->Group[group].originalVerts[i] ); Mxaloadheader->Group[group].originalVerts[i] = NULL;
+ 			FSReleaseRenderObject(&Mxaloadheader->Group[group].renderObject[i]);
+ 			if (Mxaloadheader->Group[group].poly_ptr[i])
+ 			{
+diff --git a/mxaload.h b/mxaload.h
+index f7f7015..9b7ade2 100755
+--- a/mxaload.h
++++ b/mxaload.h
+@@ -30,7 +30,7 @@
+ #define	MAX_ANIM_FRAMES			16 //1
+ #define MAXMXATEXTUREGROUPSPER 8
+ #define	MAXTPAGESPERMXALOAD		8
+-#define	MAXMXAMODELHEADERS		1024
++#define	MAXMXAMODELHEADERS		640
+ 
+ #define	MAXBIKETYPES		17
+ 
+@@ -66,7 +66,7 @@ typedef struct MXAGROUP{
+ 	u_int16_t	num_verts_per_execbuf[MAXEXECBUFSPERGROUP];
+ 	u_int16_t	num_polys_per_execbuf[MAXEXECBUFSPERGROUP];
+ 	u_int16_t	num_texture_groups[MAXMXATEXTUREGROUPSPER];
+-	RENDEROBJECT renderObject[MAXEXECBUFSPERGROUP];
++	LEVELRENDEROBJECT renderObject[MAXEXECBUFSPERGROUP];
+ 	LPLVERTEX originalVerts[MAXEXECBUFSPERGROUP];
+ 	LPTRIANGLE poly_ptr	[MAXEXECBUFSPERGROUP];
+ 	u_int32_t	texture_group_vert_off[MAXEXECBUFSPERGROUP][MAXMXATEXTUREGROUPSPER];
+diff --git a/mxload.c b/mxload.c
+index d2fbaf6..1df8b59 100755
+--- a/mxload.c
++++ b/mxload.c
+@@ -84,7 +84,7 @@ POLYANIM * Panel3DPolyAnims_MineNum[NUMOFPOLYSPER3DPANELITEM];
+ void Check3DPanelPolyAnim(POLYANIM * PolyAnim );
+ 
+ extern void FixUV( LPTRIANGLE Tri, LPLVERTEX Vert, u_int16_t Tpage, LPLVERTEX Orig_Vert );
+-extern void FixUV_Anim( POLYANIM *PolyAnim, LPLVERTEX Vert, LPLVERTEX Orig_Vert );
++extern void FixUV_Anim( POLYANIM *PolyAnim, LPLVERTEX Vert, LPLVERTEX Orig_Vert, int max_vert );
+ 
+ /*===================================================================
+ 		Function from title.c not #included due to dependences...
+@@ -654,7 +654,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
+ 						}
+ 						Buffer = ( char * ) FloatPnt;
+ 
+-						FixUV_Anim( PolyAnim, lpLVERTEX, Mxloadheader->Group[group].originalVerts[execbuf] );
++						FixUV_Anim( PolyAnim, lpLVERTEX, Mxloadheader->Group[group].originalVerts[execbuf], Mxloadheader->Group[group].num_verts_per_execbuf[execbuf] );
+ 
+ 						if( Panel )
+ 						{
+@@ -824,8 +824,13 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
+ 
+ 	if ( colourkey )
+ 		DebugPrintf( "Mxload: %d colourkey triangles found\n", colourkey );
++#ifdef HOST_CHECK
++	host_end( "mx", Filename, Buffer - Mxloadheader->OrgAddr );
++#endif
+ 	// Mxloadheader is valid and can be executed...
+ 	Mxloadheader->state = true;
++	free( Mxloadheader->OrgAddr ); // all of the file has been copied
++	Mxloadheader->OrgAddr = NULL;
+ 	return( true );
+ }
+ /*===================================================================
+@@ -1027,6 +1032,7 @@ ReleaseMxloadheader( MXLOADHEADER * Mxloadheader )
+ //		   	free(Mxloadheader->Group[group].org_colors[i]);
+ //		   	Mxloadheader->Group[group].org_colors[i]= NULL;
+ 
++			free( Mxloadheader->Group[group].originalVerts[i] ); Mxloadheader->Group[group].originalVerts[i] = NULL;
+ 			FSReleaseRenderObject(&Mxloadheader->Group[group].renderObject[i]);
+ 
+ 			if (Mxloadheader->Group[group].poly_ptr[i])
+@@ -1261,6 +1267,7 @@ void ModelTextureAnimation( MXLOADHEADER * Mxloadheader  )
+ 		{
+ 			PolyAnim = Mxloadheader->Group[group].polyanim[execbuf];
+ 
++			if( !PolyAnim ) continue; // end of the campaign: the model was released
+ 			for( i = 0 ; i < Mxloadheader->Group[group].num_animating_polys[execbuf] ; i++ )
+ 			{
+ 
+diff --git a/mxload.h b/mxload.h
+index a2a11b0..68c1f96 100755
+--- a/mxload.h
++++ b/mxload.h
+@@ -75,7 +75,7 @@ typedef struct MXGROUP{
+ 	u_int16_t	num_polys_per_execbuf[MAXEXECBUFSPERGROUP];
+ 	u_int16_t	num_texture_groups[MAXMXATEXTUREGROUPSPER];
+ //	LPDIRECT3DEXECUTEBUFFER	lpExBuf[MAXEXECBUFSPERGROUP];
+-	RENDEROBJECT renderObject[MAXMXATEXTUREGROUPSPER];
++	LEVELRENDEROBJECT renderObject[MAXMXATEXTUREGROUPSPER];
+ 	LPLVERTEX originalVerts[MAXEXECBUFSPERGROUP];
+ 
+ 	LPTRIANGLE poly_ptr	[MAXEXECBUFSPERGROUP];
+diff --git a/node.h b/node.h
+index 9dc00c0..fd0a661 100755
+--- a/node.h
++++ b/node.h
+@@ -4,7 +4,7 @@
+ #include "main.h"
+ #include "object.h"
+ 
+-#define	MAXLINKSPERNODE 16
++#define	MAXLINKSPERNODE 48
+ 
+ #define	NODE_DECISION		(1<<0)
+ #define	NODE_DROPMINES		(1<<1)
+diff --git a/oct2.c b/oct2.c
+index cb3bbd5..2744a82 100755
+--- a/oct2.c
++++ b/oct2.c
+@@ -391,10 +391,13 @@ extern  BYTE          MyGameStatus;
+ BYTE PreWaitingToSendMessagesStatus;
+ extern  BYTE          GameStatus[]; // Game Status for every Ship...
+ extern  BYTE          OverallGameStatus;      // what the host says he is doing...
+-//extern  LPDIRECT3DEXECUTEBUFFER Skin_Execs[ MAXGROUPS ];
+-//extern  LPDIRECT3DEXECUTEBUFFER Portal_Execs[ MAXGROUPS ];
+-extern RENDEROBJECT Skin_Execs[ MAXGROUPS ];
+-extern RENDEROBJECT	Portal_Execs[ MAXGROUPS ];
++//extern  LPDIRECT3DEXECUTEBUFFER Skin_Execs[ 1 ];
++//extern  LPDIRECT3DEXECUTEBUFFER Portal_Execs[ 1 ];
++#define MAXSKINEXECS 1 // debugging pictures only
++#define MAXPORTALEXECS 1
++#define DYNAMIC_VERTICES 8192 // 32767 before; the most seen in play is 869
++extern RENDEROBJECT Skin_Execs[ 1 ];
++extern RENDEROBJECT	Portal_Execs[ 1 ];
+ extern  float PyroliteAmmo;
+ extern  float SussGunAmmo;
+ extern  float GeneralAmmo;
+@@ -2385,8 +2388,16 @@ bool RenderScene( void )
+     if ( !WaitFrames )
+     {
+       WaitFrames = 2;
+-      MyGameStatus = STATUS_Title;
+       ReleaseView();
++      MyGameStatus = STATUS_Title;
++      { // the title room again: it was drawn from released models here
++        extern bool TitleInitDone, InitialTexturesSet; extern MENU MENU_Start;
++        MenuRestart( &MENU_Start );
++        TitleInitDone = false;
++        InitialTexturesSet = false;
++        InitScene();
++        InitView();
++      }
+     }
+     break;
+ 
+@@ -4960,14 +4971,14 @@ void InitRenderBufs(/* LPDIRECT3DDEVICE lpDev */) // bjd
+ 	DebugPrintf("InitRenderBufs\n");
+ 	ReleaseRenderBufs();
+ 	// just vertex data
+-	FSCreateDynamicVertexBuffer(&RenderBufs[0], 32767);
+-	FSCreateDynamicVertexBuffer(&RenderBufs[1], 32767);
++	FSCreateDynamicVertexBuffer(&RenderBufs[0], DYNAMIC_VERTICES);
++	FSCreateDynamicVertexBuffer(&RenderBufs[1], DYNAMIC_VERTICES);
+ 	// index data as well
+-	FSCreateDynamicVertexBuffer(&RenderBufs[2], 32767);
+-	FSCreateDynamicIndexBuffer(&RenderBufs[2], 32767*3);
++	FSCreateDynamicVertexBuffer(&RenderBufs[2], DYNAMIC_VERTICES);
++	FSCreateDynamicIndexBuffer(&RenderBufs[2], DYNAMIC_VERTICES*3);
+ 	// indexed pre-transformed (2d)
+-	FSCreateDynamic2dVertexBuffer(&RenderBufs[3], 32767);
+-	FSCreateDynamicIndexBuffer(&RenderBufs[3], 32767*3);
++	FSCreateDynamic2dVertexBuffer(&RenderBufs[3], DYNAMIC_VERTICES);
++	FSCreateDynamicIndexBuffer(&RenderBufs[3], DYNAMIC_VERTICES*3);
+ }
+ 
+ void ReleaseRenderBufs( void )
+@@ -5142,7 +5153,7 @@ bool RenderCurrentCamera( void )
+ 	{
+ //		if( Skin_Execs[ Count ] != NULL )
+ 		{
+-			if (!draw_object(&Skin_Execs[ Count ]))
++			if ( Count < MAXSKINEXECS && !draw_object(&Skin_Execs[ Count ]))
+ 			{
+ 				return false;
+ 			}
+@@ -5232,7 +5243,7 @@ Display Group Clipped Faceme Transluecent Polys
+ 	{
+ //		if( Portal_Execs[ Count ] != NULL )
+ 		{
+-			if (!draw_object(&Portal_Execs[ Count ]))
++			if ( Count < MAXPORTALEXECS && !draw_object(&Portal_Execs[ Count ]))
+ 			{
+ 				return false;
+ 			}
+diff --git a/pickups.c b/pickups.c
+index 20c8002..57645df 100755
+--- a/pickups.c
++++ b/pickups.c
+@@ -3479,6 +3479,8 @@ bool LoadPickupsPositions( void )
+         fread( &RegenPoints[ Count ].Type,     sizeof( u_int16_t ), 1, fp );
+         fread( &RegenPoints[ Count ].TriggerMod, sizeof( u_int16_t ), 1, fp );
+ 
++        if( RegenPoints[ Count ].Type >= MAXPICKUPTYPES ) RegenPoints[ Count ].Type = PICKUP_GeneralAmmo; // Remastered: pickups of the N64 game
++
+         /* if pickup is not valid */
+         if(
+           /* if pickup is NOT a valid type */
+diff --git a/skin.c b/skin.c
+index 8e26319..8d0642e 100755
+--- a/skin.c
++++ b/skin.c
+@@ -93,7 +93,7 @@ void InitSkinExecs( void )
+ {
+ 	int16_t	Count;
+ 
+-	for( Count = 0; Count < MAXGROUPS; Count++ )
++	for( Count = 0; Count < 1; Count++ )
+ 	{
+ //		Skin_Execs[ Count ] = NULL;
+ 		FSReleaseRenderObject(&Skin_Execs[ Count ]);
+@@ -1293,7 +1293,7 @@ void InitPortalExecs( void )
+ {
+ 	int16_t	Count;
+ 
+-	for( Count = 0; Count < MAXGROUPS; Count++ )
++	for( Count = 0; Count < 1; Count++ )
+ 	{
+ 		FSReleaseRenderObject(&Portal_Execs[ Count ]);
+ //		Portal_Execs[ Count ] = NULL;
+diff --git a/skin.h b/skin.h
+index 4ac1621..ac19435 100755
+--- a/skin.h
++++ b/skin.h
+@@ -20,8 +20,8 @@
+ /*===================================================================
+ 	Defines
+ ===================================================================*/
+-#define	MAXSKINEXECS		MAXGROUPS
+-#define	MAXPORTALEXECS		MAXGROUPS
++#define	MAXSKINEXECS		1
++#define	MAXPORTALEXECS		1
+ #define	MAX_TRIS_PER_EXEC	300
+ 
+ /*===================================================================
+diff --git a/transexe.c b/transexe.c
+index 6b4af77..8f6d815 100755
+--- a/transexe.c
++++ b/transexe.c
+@@ -44,7 +44,7 @@ void AddTransExe( /*LPD3DMATRIX Matrix*/RENDERMATRIX *Matrix , /*LPDIRECT3DEXECU
+ 			TransExe[NumOfTransExe].Matrix = *Matrix;
+ 		}
+ //		TransExe[NumOfTransExe].lpExBuf = lpExBuf;
+-		TransExe[NumOfTransExe].renderObject = (*renderObject);
++		TransExe[NumOfTransExe].renderObject = renderObject;
+ 		TransExe[NumOfTransExe].Model = Model;
+ 		TransExe[NumOfTransExe].NumVerts = NumVerts;
+ 		TransExe[NumOfTransExe].group = group;
+@@ -107,19 +107,19 @@ void ExecuteTransExe( u_int16_t group )
+ 				switch( Models[ Model ].Func )
+ 				{
+ 					case MODFUNC_Explode:
+-						ProcessModelExec( /*TransExe[i].lpExBuf*/&TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 1, 0, 0 );
++						ProcessModelExec( /*TransExe[i].lpExBuf*/TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 1, 0, 0 );
+ 						break;
+ 		
+ 					case MODFUNC_Regen:
+-						ProcessModelExec( /*TransExe[i].lpExBuf*/&TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 0, 1, 0 );
++						ProcessModelExec( /*TransExe[i].lpExBuf*/TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 0, 1, 0 );
+ 						break;
+ 					case MODFUNC_Scale:
+ 					case MODFUNC_Scale2:
+-						ProcessModelExec( /*TransExe[i].lpExBuf*/&TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 0, 0, 1 );
++						ProcessModelExec( /*TransExe[i].lpExBuf*/TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 0, 0, 1 );
+ 						break;
+ 
+ 					case MODFUNC_SphereZone:
+-						ProcessSphereZoneModelExec( /*TransExe[i].lpExBuf*/&TransExe[i].renderObject, TransExe[i].NumVerts, (u_int8_t) Models[ Model ].Red, (u_int8_t) Models[ Model ].Green, (u_int8_t) Models[ Model ].Blue );
++						ProcessSphereZoneModelExec( /*TransExe[i].lpExBuf*/TransExe[i].renderObject, TransExe[i].NumVerts, (u_int8_t) Models[ Model ].Red, (u_int8_t) Models[ Model ].Green, (u_int8_t) Models[ Model ].Blue );
+ 						break;
+ 
+ 					case MODFUNC_OrbitPulsar:
+@@ -149,7 +149,7 @@ void ExecuteTransExe( u_int16_t group )
+ 			}
+ 
+ 			if( Display )
+-					draw_object(&TransExe[i].renderObject);
++					draw_object(TransExe[i].renderObject);
+ 
+ #ifdef NEW_LIGHTING
+ 			render_reset_lighting_variables();
+@@ -201,19 +201,19 @@ void ExecuteTransExeUnclipped( u_int16_t group )
+ 				switch( Models[ Model ].Func )
+ 				{
+ 					case MODFUNC_Explode:
+-						ProcessModelExec( /*TransExe[i].lpExBuf*/&TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 1, 0, 0 );
++						ProcessModelExec( /*TransExe[i].lpExBuf*/TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 1, 0, 0 );
+ 						break;
+ 					case MODFUNC_Regen:
+-						ProcessModelExec( /*TransExe[i].lpExBuf*/&TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 0, 1, 0 );
++						ProcessModelExec( /*TransExe[i].lpExBuf*/TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 0, 1, 0 );
+ 						break;
+ 		
+ 					case MODFUNC_Scale:
+ 					case MODFUNC_Scale2:
+-						ProcessModelExec( /*TransExe[i].lpExBuf*/&TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 0, 0, 1 );
++						ProcessModelExec( /*TransExe[i].lpExBuf*/TransExe[i].renderObject, TransExe[i].NumVerts, Models[ Model ].Scale, Models[ Model ].MaxScale, 0, 0, 1 );
+ 						break;
+ 
+ 					case MODFUNC_SphereZone:
+-						ProcessSphereZoneModelExec( /*TransExe[i].lpExBuf*/&TransExe[i].renderObject, TransExe[i].NumVerts, (u_int8_t) Models[ Model ].Red, (u_int8_t) Models[ Model ].Green, (u_int8_t) Models[ Model ].Blue );
++						ProcessSphereZoneModelExec( /*TransExe[i].lpExBuf*/TransExe[i].renderObject, TransExe[i].NumVerts, (u_int8_t) Models[ Model ].Red, (u_int8_t) Models[ Model ].Green, (u_int8_t) Models[ Model ].Blue );
+ 						break;
+ 
+ 					case MODFUNC_OrbitPulsar:
+@@ -245,7 +245,7 @@ void ExecuteTransExeUnclipped( u_int16_t group )
+ 			}
+ 
+ 			if( Display )
+-					draw_object(&TransExe[i].renderObject);
++					draw_object(TransExe[i].renderObject);
+ 
+ #ifdef NEW_LIGHTING
+ 			render_reset_lighting_variables();
+diff --git a/transexe.h b/transexe.h
+index 47d6309..b422776 100755
+--- a/transexe.h
++++ b/transexe.h
+@@ -9,7 +9,7 @@
+ typedef struct _TRANSEXE{
+ 	int	UseIdentity;
+ 	RENDERMATRIX  Matrix;
+-	RENDEROBJECT renderObject;
++	RENDEROBJECT * renderObject; // was a copy of 14 KB for each
+ 	int16_t		NumVerts;
+ 	u_int16_t		Model;
+ 	u_int16_t		group;
+diff --git a/water.c b/water.c
+index 2689d59..ace0217 100755
+--- a/water.c
++++ b/water.c
+@@ -179,6 +179,11 @@ bool WaterLoad( void )
+ 
+ 	if( !Buffer )
+ 		return true;
++	if( !NumOfWaterObjects ) // 1998: wrote into a block of no size
++	{
++		free( OrgWaterBuffer );
++		return true;
++	}
+ 
+ 	Uint16Pnt = (u_int16_t *) Buffer;
+ 	NumOfGroups = *Uint16Pnt++;
+@@ -209,7 +214,7 @@ bool WaterLoad( void )
+ 		return( false );
+ 	}
+ 	
+-	memset(FirstWaterObject, 0, NumOfWaterObjects * sizeof(FirstWaterObject));	
++	memset(FirstWaterObject, 0, NumOfWaterObjects * sizeof(WATEROBJECT));	
+ 	
+ 	WO = FirstWaterObject;
+ 	WO->Group = 0;
+@@ -252,7 +257,9 @@ bool WaterLoad( void )
+ 		if( ( WO->XVerts * WO->YVerts ) > 1024)
+ 		{
+ 			Msg( "Water Load : Water is to big\n" );
+-			return( false );
++			NumOfWaterObjects = i; // Remastered's fishy: the rest has no water
++			free( OrgBuffer );
++			return( true );
+ 		}
+ 		if( !InitWaterObject( WO ) )
+ 		{
+diff --git a/water.h b/water.h
+index a4754fe..7843fbe 100755
+--- a/water.h
++++ b/water.h
+@@ -41,7 +41,7 @@ typedef struct WATEROBJECT{
+ 
+ //	LPDIRECT3DEXECUTEBUFFER	lpExBuf;
+ //	LPVERTEXBUFFER lpVertexBuffer;
+-	RENDEROBJECT renderObject;
++	LEVELRENDEROBJECT renderObject;
+ 
+ 	struct WATEROBJECT * GroupLink;
+ 
+diff --git a/xmem.c b/xmem.c
+index b7045e3..b1dfd52 100755
+--- a/xmem.c
++++ b/xmem.c
+@@ -5,7 +5,7 @@
+ 
+ size_t	MemUsed = 0;
+ 
+-#define	MAXBLOCKS 16384
++#define	MAXBLOCKS 16
+ 
+ bool	BlockUsed[MAXBLOCKS];
+ void *	BlockPnts[MAXBLOCKS];
