@@ -127,18 +127,21 @@ static Tex* tex_load(const char* name, u_int16_t* w, u_int16_t* h, bool* key) {
     uint32_t colours[256];
     if (!f) { f_log("no texture %s", path); return NULL; }
     if (fread(head, 1, 12, f) != 12 || memcmp(head, "FTX1", 4) || fread(pal, 1, 768, f) != 768) { f_log("%s is not a texture of tools/mkdata.py", path); fclose(f); return NULL; }
-    const int tw = head[4] | head[5] << 8, th = head[6] | head[7] << 8;
+    int tw = head[4] | head[5] << 8, th = head[6] | head[7] << 8;
     uint8_t* px = malloc(tw * th);
     Tex* t = calloc(1, sizeof(Tex));
     if (!px || !t || fread(px, 1, tw * th, f) != (size_t)(tw * th)) { f_log("cannot read %s, %d x %d", path, tw, th); fclose(f); free(px); free(t); return NULL; }
     fclose(f);
+#ifdef TEX_HALF  // only to measure what the larger textures cost (tools/rvport.sh)
+    if (tw > 128) { tw /= 2; th /= 2; for (int y = 0; y < th; ++y) for (int x = 0; x < tw; ++x) px[y * tw + x] = px[y * 4 * tw + x * 2]; }
+#endif
     t->w = tw; t->h = th; t->key = head[8];
     for (int i = 0; i < 256; ++i) colours[i] = gamma_of[pal[3 * i]] << 16 | gamma_of[pal[3 * i + 1]] << 8 | gamma_of[pal[3 * i + 2]];
     t->img = draw_tex_make(px, colours, tw, th);
     free(px);
     if (!t->img) { free(t); return NULL; }
     draw_finish();  // the last picture before a load goes to the panel now, not after the load
-    *w = tw; *h = th; *key = t->key;
+    *w = head[4] | head[5] << 8; *h = head[6] | head[7] << 8; *key = t->key;
     tex_bytes += draw_tex_size(t->img);
     return t;
 }

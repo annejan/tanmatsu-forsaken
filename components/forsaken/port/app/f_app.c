@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 //
 // The game's task on the badge, what it asks for (f_host.h), a heartbeat, and the way back to the launcher. From
 // tanmatsu-descent3's d3_app.c.

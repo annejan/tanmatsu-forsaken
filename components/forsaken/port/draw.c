@@ -43,8 +43,8 @@ bool draw_start(int w, int h) {
         return w == width && h == height;
     }
     tpk_raster_config_t config = TPK_RASTER_CONFIG_DEFAULT();
-    config.polygons            = 9500;  // the start places need 170 to 1640, some views through a whole mission 9200
-    config.corners             = 28500;
+    config.polygons            = 4500;  // the start places need 170 to 1640, the rooms of all missions up to 3190
+    config.corners             = 13500;
     config.band_pixels         = w * 12;
     config.nearest             = 1;  // the engine's near plane is further away, and what is flat on the screen has q = 1
     width = w, height = h;

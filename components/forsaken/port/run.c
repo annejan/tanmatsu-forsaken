@@ -22,6 +22,7 @@
 #include "mload.h"
 #include "new3d.h"
 #include "quat.h"
+#include "bsp.h"
 #include "compobjects.h"
 #include "bgobjects.h"
 #include "object.h"
@@ -42,6 +43,7 @@ extern size_t      tex_bytes;
 extern MENUSTATE   MenuState;
 bool StartASinglePlayerGame(void*);
 bool InitLevels(char*);
+extern int  outside_map;
 
 bool f_menu_open(void) {
     return CurrentMenu != NULL;
@@ -167,16 +169,23 @@ static void measure(void) {
 }
 
 // ---- Views of each room, for a run that nobody plays ----
-// True when all rooms were seen
+// True when all rooms were seen. A bike outside the walls sees every room, and the engine puts it back at the start: that
+// is no picture of the game, so rooms whose middle is not inside them are left out.
+static int  room_now, rooms_left_out;
 static bool views(uint32_t ms) {
     static const float turn[4][2] = {{0, 1}, {0.70711f, 0.70711f}, {1, 0}, {0.70711f, -0.70711f}};
-    const int          view = (int)(ms / view_ms), room = view / 4;
+    const int          view = (int)(ms / view_ms), room = view / 4 + rooms_left_out;
+    room_now = room;
     if (room >= Mloadheader.num_groups) {
         return true;
     }
-    OBJECT*      o = &Ships[WhoIAm].Object;
-    const float* c = (const float*)&Mloadheader.Group[room].center;
-    o->Pos.x = c[0], o->Pos.y = c[1], o->Pos.z = c[2];
+    OBJECT* o = &Ships[WhoIAm].Object;
+    VECTOR  c = *(const VECTOR*)&Mloadheader.Group[room].center;
+    if (!PointInsideSkin(&c, room)) {
+        rooms_left_out++;
+        return views(ms);
+    }
+    o->Pos = c;
     o->Group = room;
     o->Quat.x = o->Quat.z = 0;
     o->Quat.y = turn[view % 4][0], o->Quat.w = turn[view % 4][1];
@@ -227,11 +236,16 @@ void run_frame(void) {
         if (now - since_ms > (uint32_t)still_s * 1000) {
             if (!looking) {
                 mission_done("at the start place");
+                rooms_left_out = 0;
             }
             looking = true;
             go      = views(now - since_ms - still_s * 1000);
+            if (outside_map) {
+                f_log("room %d: the bike is outside", room_now);
+            }
             if (go) {
-                mission_done("in all rooms");
+                f_log("%d of %d rooms left out", rooms_left_out, Mloadheader.num_groups);
+                mission_done("in the rooms");
             }
         }
     }

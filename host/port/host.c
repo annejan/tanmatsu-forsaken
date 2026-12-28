@@ -6,7 +6,9 @@
 //   60 key enter        10 key up 20        60 pad a        60 padtap a, 60 keytap enter (down and up between two pictures)
 //   60 axis rx 30000    60 mouse 10 5       60 shot title   60 power      900 quit
 // PORT_MS: milliseconds a picture (40). PORT_DIR: the game's folder.
+#ifndef __riscv
 #include <pthread.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -73,9 +75,42 @@ void* f_host_fast_memory(size_t n) {
     return p != NULL ? memset(p, 0, n) : NULL;
 }
 
-static pthread_t other;
 static void (*other_work)(void*);
-static void* other_main(void* arg) {
+#ifdef __riscv  // the simulator has one core: that takes all bands, and marks what each part costs (tools/rvport.sh)
+static void* other_arg;
+static void  mark(int k) {
+    register long a0 __asm__("a0") = picture, a1 __asm__("a1") = 0, a7 __asm__("a7") = k;
+    __asm__ volatile("ecall" : "+r"(a0) : "r"(a1), "r"(a7) : "memory");
+}
+void f_host_other_core_start(void (*work)(void*), void* arg) { other_work = work, other_arg = arg; }
+void f_host_other_core_wait(void) { other_work(other_arg); }
+#include "../../components/forsaken/port/draw.h"
+#include "tpk_raster.h"
+void __real_tpk_raster_draw(const tpk_raster_list_t* l, tpk_raster_band_t* b, int* next, uint16_t* to);
+void __wrap_tpk_raster_draw(const tpk_raster_list_t* l, tpk_raster_band_t* b, int* next, uint16_t* to) {
+    mark(132);
+    __real_tpk_raster_draw(l, b, next, to);
+    mark(133);
+}
+bool __real_draw_object(void* o);
+bool __wrap_draw_object(void* o) {
+    mark(134);
+    const bool r = __real_draw_object(o);
+    mark(135);
+    return r;
+}
+bool __real_draw_2d_object(void* o);
+bool __wrap_draw_2d_object(void* o) {
+    mark(134);
+    const bool r = __real_draw_2d_object(o);
+    mark(135);
+    return r;
+}
+char* host_getenv(const char* name);  // from the file host.env (host/badge_libc.c)
+#define getenv host_getenv
+#else
+static pthread_t other;
+static void*     other_main(void* arg) {
     other_work(arg);
     return NULL;
 }
@@ -84,6 +119,7 @@ void f_host_other_core_start(void (*work)(void*), void* arg) {
     pthread_create(&other, NULL, other_main, arg);
 }
 void f_host_other_core_wait(void) { pthread_join(other, NULL); }
+#endif
 
 static int W, H;
 bool f_host_panel(uint16_t** b, int n, int w, int h) {
@@ -221,7 +257,13 @@ bool f_host_leaving(void) {
 
 void f_host_show(const uint16_t* p) {
     read_script();
+#ifdef __riscv
+    mark(131);
     picture++;
+    mark(130);
+#else
+    picture++;
+#endif
     ms += step_ms;
     for (int i = 0; i < line_count; i++) {
         if (lines[i].at != picture) {

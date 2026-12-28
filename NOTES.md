@@ -5,7 +5,7 @@ State on 2026-12-28: a scout on the PC (`SCOUT.md`) and a first build for the ba
 ## The build for the badge
 
 - `tools/get_engine.sh`, `git submodule update --init`, `make build` (ESP-IDF 6.0.2, two compiler jobs). No sound yet.
-- The port kit is at commit 01adb95 of its branch `raster`. It is not on GitHub yet: after a rebase the submodule needs the new number.
+- The port kit is at commit 01adb95, which is on GitHub.
 - The game's folder on the card is `/forsaken`, with `data` from `tools/mkdata.py`. The app makes `configs`, `pilots`, `savegame`, `scripts` and `logs`.
 - Without the game's files the app says what is missing, where it goes and where the game is on sale (`port/app/f_app.c`, files_there()).
 - `run.txt` in that folder starts missions by itself (`port/run.c`). The log is `forsaken-log.txt`: every second the pictures a second with the time of
@@ -29,9 +29,8 @@ An enemy that the engine lacks fires a trigger when it dies: `starship`, `muniti
 
 ## Known warts
 
-- The box around the chosen line in the green menus stands half a line too high, at 800x480 as well.
 - A mission is chosen by its place in the list of those that are on the card, so a card with a few missions has other numbers.
-- "Death match" is in the menu and has no network behind it. Not tried.
+- A new gamma setting only shows in textures that are loaded after it: from the next mission on.
 - Most walls with a few black dots go through the slower path for textures with holes (SCOUT.md, "Speed").
 
 ## How to run it on the PC
@@ -55,6 +54,8 @@ An enemy that the engine lacks fires a trigger when it dies: `starship`, `muniti
 - Keys and the pad: `config.c`, PORT_KEYS and ConfigurePad(). Left stick slides and moves, right stick turns, up is nose up. R2 or A fires, L2 or B the second weapon, X turbo, Y mine,
   the shoulders roll, the d-pad slides, a press on a stick takes the next weapon.
 - GodMode gives all weapons, whose orbs stand before the picture; `run.c` turns that gift off for its measurements.
+- What the badge has not is out of the menus (`FORSAKEN_PORT` in `title.c`): "death match" is an empty disc that the cursor skips; the screen modes, full screen, vertical sync, 3D glasses, the list of joysticks, and the developers' save and debug menus are gone.
+- The font of Remastered's data hangs letters below the point where the engine wants their lower edge; `InitFont()` moves them up. Boxes, bars and the cursor of text fit since then.
 - Not compared: the course of a game with single precision against the original one.
 
 ## Lessons for the skill
@@ -74,4 +75,7 @@ An enemy that the engine lacks fires a trigger when it dies: `starship`, `muniti
   and the flight with a pilot from the run before. Source: `components/forsaken/port/sdl12.c`, SDL_GetKeyName. Badge: no. Belongs: input.md.
 - A font scaled by a rounded-down `width / 512` has no size at 400 pixels: the menus were there without text. Look at every kind of menu at the badge's size. Source: `patches/engine.patch`, `2dtextures.c`. Badge: no. Belongs: display.md.
 - A list of triangles copied from a sibling can be too short: 2600 were enough for Descent 3, a view here gives up to 9200. Count what is lost and print it. Source: `components/forsaken/port/draw.c`, `run.c`. Badge: no. Belongs: display.md.
+- A tour that puts the player in the middle of each room must ask the engine if that point is inside the walls. A bike outside sees every room: 6479 triangles instead of 3187, and a slowest tenth of 4 pictures a second instead of 19. Source: `components/forsaken/port/run.c`, views(); SCOUT.md "Speed". Badge: no. Belongs: choosing.md.
+- Price larger textures before you cut them: 256x256 against 128x128 cost 1% of a picture and 2.1 to 2.5 MB. Source: `tools/rvport.sh` with `DEFS=-DTEX_HALF`. Badge: no. Belongs: display.md.
+- When a box, a bar and a cursor all stand one line off the text, the text is wrong and not the three others. Source: `patches/engine.patch`, `title.c` InitFont(). Badge: no. Belongs: display.md.
 - AddressSanitizer stops at its first error by default. With `halt_on_error=0` and `-fsanitize=undefined` beside it, the write to ship 255 came out. Source: `host/port/build.sh`, `patches/engine.patch` (`primary.c`). Badge: no. Belongs: scaffold.md.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 //
 // The badge's keyboard, a USB keyboard, mouse and gamepad: tanmatsu-descent3's d3_input.c, after tanmatsu-jazz2's
 // j2_input.c. port/sdl12.c gives the engine what comes out of here.

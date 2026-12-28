@@ -5,7 +5,7 @@ simulator's, because that build has not run on a badge.*
 
 **Verdict: go, with two conditions.** Every mission level fits in memory after cuts that are made and tested on the PC, and the
 engine reads the level, model and texture data of Forsaken Remastered (GOG, 1.4.1) through a small converter. The
-speed is an estimate from a simulator: about 25 to 40 pictures a second at 400x240 in most places, 13 to 30 in the
+speed is an estimate from a simulator: about 25 to 45 pictures a second at 400x240 in most places, 14 to 35 in the
 heaviest tenth of the places, with a rasteriser that exists and both cores drawing.
 
 The conditions:
@@ -111,7 +111,21 @@ Each row is 321 pictures. The first two columns are from the simulator. The last
 - My own simple renderer, with no tuning, gave 33 ms of drawing in the median of 20 missions. So the estimate does not hang on one file.
 - Not in the figures: the panel's scaling, sound (a few ms together, a guess), and more enemies in one place than a tour meets.
   800x480 has four times the pixels: about 8 to 10 pictures a second, a guess from the share of drawing. Not worth it.
-- A list needs room for more triangles than Descent 3's 2600: a view through a whole mission gives up to 9200 (measured, `fishy`); start places give 170 to 1640.
+- A list needs room for more triangles than Descent 3's 2600: a view through a whole mission gives up to 9200 (measured, `fishy`); start places give 170 to 1640. That view was from outside the walls; from inside the rooms it is 3190 at most, and the list now holds 4500.
+- **The finished port, priced again** (`tools/rvport.sh`, `tools/rvframe.py`): the badge's own port files and `tpk_raster`, textures of 256x256, the tour of rooms that `run.c`
+  makes. Milliseconds a picture, median / slowest tenth. The estimate now follows the port: one core makes the next picture while the other draws, then both draw.
+  In brackets the formula of the table above, which is stricter.
+
+  | Level | Pictures | Game | Triangles | Bands | Pictures a second |
+  |---|---|---|---|---|---|
+  | `vol2` | 317 | 2.7 / 3.3 | 2.5 / 4.3 | 25.1 / 31.9 | 46 / 35 (40 / 31) |
+  | `biolab` | 589 | 12.0 / 14.1 | 15.5 / 23.1 | 30.3 / 43.4 | 26 / 19 (19 / 14) |
+
+  Textures cut to 128x128 give 46 / 36 and 26 / 20: **the larger textures cost about 1%** of the time, and 2.1 MB (`vol2`) and 2.5 MB (`biolab`) of PSRAM. What makes `biolab` slow
+  is its triangles: transforming and sorting them takes as long as the game.
+- The tour leaves out rooms whose middle is not inside their walls (11 of 48 in `vol2`). A bike put there is outside the level: the engine then draws every room and
+  sends the bike back to the start. The first run of the new measurement had that fault (up to 6479 triangles, 4 pictures a second in the slowest tenth of `biolab`). The table above
+  comes from an older tour with all rooms, so the two do not compare exactly.
 - The prices were fitted on another game. An error of 20% either way is normal; with 300 cycles a line instead of 187 the last column falls by 6 to 18%.
 
 ## Data: Forsaken Remastered from GOG
@@ -190,8 +204,11 @@ the most seen is 869 for moving things. Unaligned reads happen while loading (1.
 - **GPL-2-only: all 78 engine files that the app compiles** (`host/sources.txt`). None has a licence of its own; the project's `LICENSE` is the text of version 2,
   and no "or later" is said for them. Files that say "version 2 or later" are only `net_tracker.*` and `net_enet.c`, which are not compiled
   (`net.h` is included and says the same).
-- That clashes with GPL-3 files in one app. Three are left, all by the badge owner alone, copied from Descent 3: `port/app/f_app.c`, `f_input.c` and `f_refresh.c`. Before a
-  release the owner has to put them under MIT or GPL-2.0-or-later, or they are written again. `tools/data_image_cc.py` only runs at build time.
+- GPL-3 may not be linked with that, and nothing under GPL-3 is linked now. Five files came from the badge owner's GPL-3 ports and are under MIT here, by the owner's standing rule for their own files:
+  `port/app/f_app.c`, `f_input.c`, `f_refresh.c`, `main/main.c` and `tools/data_image_cc.py` (which only runs at build time). The history of each, and of the files
+  that it names as its source, has one author. The copies in the other ports keep their licence. `tools/raster/` stays GPL-3: it is a test on the PC and is not in the app.
+- The other linked parts, by their own licence files: badge-bsp, hid-host, the port kit and Nicolai Electronics' drivers are MIT, the BMI270 driver holds Bosch's BSD-3-Clause code, and Espressif's components and most of ESP-IDF are
+  Apache-2.0. In ESP-IDF 6.0.2 the GPL is only one of two choices (mbedTLS: Apache-2.0 or GPL-2.0-or-later; the code from hostap: GPL-2 or BSD); the port kit and the managed components do not name it. Apache-2.0 with GPL-2-only is the known sore point: README.md says so, as the OpenTTD port does.
 - Game data stays out of the app and of this repository. The README will send people to GOG.
 
 ## Decided

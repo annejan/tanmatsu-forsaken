@@ -1961,7 +1961,7 @@ index 4ac1621..ac19435 100755
  
  /*===================================================================
 diff --git a/title.c b/title.c
-index 71d8063..8466501 100755
+index 71d8063..1894cfa 100755
 --- a/title.c
 +++ b/title.c
 @@ -205,7 +205,7 @@ extern	FMPOLY			FmPolys[MAXNUMOF2DPOLYS];
@@ -2003,7 +2003,105 @@ index 71d8063..8466501 100755
  bool IgnoreMenuFuncs = false;
  
  /*===================================================================
-@@ -3205,7 +3211,7 @@ bool Turned[6], LastTurned[6], RotateSetup, DoHighlight,
+@@ -1594,8 +1600,10 @@ MENU	MENU_NEW_Controls = {
+ 
+ 		{ 10, 30, 200, 40, 0, LT_MENU_NEW_Controls1 /*"configure mouse"*/, FONT_Small, TEXTFLAG_CentreY, NULL, &MENU_NEW_SetupMouse, MenuChange,	DrawFlatMenuItem, NULL, 0  },
+ 
++#ifndef FORSAKEN_PORT	// the pad has one fixed layout
+ 		{ 10, 45, 200, 55, 0, LT_MENU_NEW_Controls2 /*"configure joystick"*/, FONT_Small, TEXTFLAG_CentreY, NULL,
+ 		  &MENU_NEW_SetupJoystick, MenuChange, DrawFlatMenuItem, NULL, 0  },
++#endif
+ 
+ 
+ 
+@@ -1721,6 +1729,10 @@ MENU	MENU_NEW_Visuals = {
+ 	{
+ 		{  0,   0, 200,  20, 0,					LT_MENU_NEW_Visuals0 /*"Visuals"*/,					FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,			NULL,						NULL,					DrawFlatMenuItem,	NULL, 0 },
+ 		{ 20,  40, 200,  50, 0,					LT_MENU_NEW_Visuals1 /*"Change Detail Levels"*/,	FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_DetailLevels,		MenuChange,				DrawFlatMenuItem,	NULL, 0 },
++#ifdef FORSAKEN_PORT	// one screen
++		{ 20,  60,  85,  70, SLIDER_Percent,	LT_MENU_NEW_Visuals4 /*"gamma"*/,					FONT_Small,	TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &GammaSlider,	NULL,						SelectSlider,			DrawFlatMenuSlider, NULL, 0 },
++		{ 20,  80, 100,  90, 0,					LT_MENU_NEW_Visuals5 /*"back"*/,					FONT_Small, TEXTFLAG_CentreY,						NULL,			NULL,						MenuItemBack,			DrawFlatMenuItem,	NULL, 0 },
++#else
+ 		{ 20,  60, 200,  70, 0,					LT_MENU_NEW_Visuals2 /*"Change Screen Res"*/,		FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_ScreenRes,		MenuChange,				DrawFlatMenuItem,	NULL, 0 },
+ 		{ 20, 80,  50, 90, SLIDER_Percent,	LT_MENU_NEW_Visuals4 /*"gamma"*/,					FONT_Small,	TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &GammaSlider,	NULL,						SelectSlider,			DrawFlatMenuSlider, NULL, 0 },
+ 		
+@@ -1729,6 +1741,7 @@ MENU	MENU_NEW_Visuals = {
+ 		{ 20, 124, 200, 124, 0,					"anaglyph stereo 3d options",						FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_VisualsStereo,	MenuChange,				DrawFlatMenuItem,	NULL, 0 },		 
+ 		{ 20, 136, 150, 136, 0,					"Tint Bike to Team Color",						FONT_Small, TEXTFLAG_CentreY,		&TintBikeTeamColor,		NULL,	SelectFlatMenuToggle,	DrawFlatMenuToggle,	NULL, 0 },		 
+ 		{ 20, 160, 100, 160, 0,					LT_MENU_NEW_Visuals5 /*"back"*/,					FONT_Small, TEXTFLAG_CentreY,						NULL,			NULL,						MenuItemBack,			DrawFlatMenuItem,	NULL, 0 },		 
++#endif
+ 		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+ 	}
+ };
+@@ -2280,7 +2293,11 @@ MENU	MENU_NEW_Start = {
+ 	{
+ 		{ 0, TITLE_MODEL_Disc1, 0, 0, 1, LT_MENU_NEW_Start1 /*"single player" */, 0, 0, NULL, &MENU_NEW_MissionMenu, MenuChange, NULL, NULL, 0 },
+ 		//{ 0, TITLE_MODEL_Disc1, 0, 0, 0, "CoOp",                                  0, 0, NULL, &MENU_NEW_CoOp,        MenuChange, NULL, NULL, 0 },
++#ifdef FORSAKEN_PORT	// no network: an empty disc (its label is made empty in DisplayTitle())
++		{ 0, TITLE_MODEL_Disc2, 0, 0, 0, "Blank", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
++#else
+ 		{ 0, TITLE_MODEL_Disc2, 0, 0, 0, LT_MENU_NEW_Start2 /*"death match"   */, 0, 0, NULL, &MENU_NEW_Battle,      MenuChange, NULL, NULL, 0 },
++#endif
+ 		{ 0, TITLE_MODEL_Disc3, 0, 0, 0, LT_MENU_NEW_Start3 /*"Setup Biker"   */, 0, 0, NULL, &MENU_NEW_Setup,       MenuChange, NULL, NULL, 0 },
+ 		{ 0, TITLE_MODEL_Disc4, 0, 0, 0, LT_MENU_NEW_Start5 /*"load Game"     */, 0, 0, NULL, &MENU_NEW_RestoreGame, MenuChange, NULL, NULL, 0 },
+ 		{ 0, TITLE_MODEL_Disc5, 0, 0, 0, LT_MENU_NEW_Start6 /*"Options"       */, 0, 0, NULL, &MENU_NEW_Options,     MenuChange, NULL, NULL, 0 },
+@@ -2856,7 +2873,9 @@ MENU	MENU_SelectScreenMode = {
+ MENU	MENU_Visuals = {
+ 	LT_MENU_Visuals0 /*"Visuals"*/, NULL, NULL, NULL, 0,
+ 	{
++#ifndef FORSAKEN_PORT
+ 		{ 200, 128 + ( 0*16 ), 0, 0, 0, LT_MENU_Visuals1		/*"Select Screen Mode"		*/, 0, 0, NULL,									&MENU_SelectScreenMode,		MenuChange,			MenuItemDrawName,		NULL, 0 },
++#endif
+ 		
+ 		{ 200, 128 + ( 2*16 ), 0, 0, 0, "TEXT SCALE", 0, 0,	&TextScaleSlider,	NULL,	SelectSlider,	DrawSlider, NULL, 0 },
+ 
+@@ -2995,7 +3014,9 @@ MENU	MENU_Watch_Options = { LT_MENU_InGame24 /*"Watch Options"*/ , InitWatchList
+ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGameMenu , NULL,	0,
+ 			{
+ 					  OLDMENUITEM( 200, 112, LT_MENU_InGame1  /*"Set Up Biker"				*/,	(void *)biker_name,			&MENU_SetUpBiker,		MenuChange,				DrawNameVar),
++#ifndef FORSAKEN_PORT
+ 					  OLDMENUITEM( 200, 128, LT_MENU_InGame2  /*"Toggle Full Screen"		*/,	NULL,						NULL,					MenuGoFullScreen,		MenuItemDrawName),
++#endif
+ 					  OLDMENUITEM( 200, 144, LT_MENU_InGame3  /*"Load Game"					*/,	NULL,						&MENU_LoadSavedGame,	MenuChange,				MenuItemDrawName),
+ 					  OLDMENUITEM( 200, 160, LT_MENU_InGame4  /*"Save Game"					*/,	NULL,						&MENU_SaveGame,			MenuChange,				MenuItemDrawName),
+ 					  OLDMENUITEM( 200, 176, LT_MENU_InGame5  /*"Options"					*/,	NULL,						&MENU_Options,			MenuChange,				MenuItemDrawName),
+@@ -3009,8 +3030,12 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
+ 					  OLDMENUITEM( 200, 272, LT_MENU_InGame11 /*"Debugging"					*/,	&DebugInfo,					DebugModeChanged,		SelectToggle,			DrawToggle),
+ #endif
+ #endif
++#ifndef FORSAKEN_PORT
+ 					  OLDMENUITEM( 200, 304, LT_MENU_InGame14 /*"Save Menu"					*/,	NULL,						&MENU_Save,				MenuChange,				MenuItemDrawName),
++#endif
++#ifndef FORSAKEN_PORT
+ 					  OLDMENUITEM( 200, 320, LT_MENU_InGame15 /*"Debug Menu"				*/,	NULL,						&MENU_DebugMode,		MenuChange,				MenuItemDrawName),
++#endif
+ 					
+ 					  
+ 					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } 
+@@ -3020,7 +3045,9 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
+ MENU	MENU_InGameSingle = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGameMenu , NULL,	0,
+ 			{
+ 					  OLDMENUITEM( 200, 112, LT_MENU_InGame1  /*"Set Up Biker"				*/,	(void *)biker_name,			&MENU_SetUpBiker,		MenuChange,				DrawNameVar),
++#ifndef FORSAKEN_PORT
+ 					  OLDMENUITEM( 200, 128, LT_MENU_InGame2  /*"Toggle Full Screen"		*/,	NULL,						NULL,					MenuGoFullScreen,		MenuItemDrawName),
++#endif
+ 					  OLDMENUITEM( 200, 144, LT_MENU_InGame3  /*"Load Game"					*/,	NULL,						&MENU_LoadSavedGame,	MenuChange,				MenuItemDrawName),
+ 					  OLDMENUITEM( 200, 160, LT_MENU_InGame4  /*"Save Game"					*/,	NULL,						&MENU_SaveGame,			MenuChange,				MenuItemDrawName),
+ 					  OLDMENUITEM( 200, 176, LT_MENU_InGame5  /*"Options"					*/,	NULL,						&MENU_Options,			MenuChange,				MenuItemDrawName),
+@@ -3031,8 +3058,12 @@ MENU	MENU_InGameSingle = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , Exi
+ 					  OLDMENUITEM( 200, 272, LT_MENU_InGame11 /*"Debugging"					*/,	&DebugInfo,					DebugModeChanged,		SelectToggle,			DrawToggle),
+ #endif
+ #endif
++#ifndef FORSAKEN_PORT
+ 					  OLDMENUITEM( 200, 304, LT_MENU_InGame14 /*"Save Menu"					*/,	NULL,						&MENU_Save,				MenuChange,				MenuItemDrawName),
++#endif
++#ifndef FORSAKEN_PORT
+ 					  OLDMENUITEM( 200, 320, LT_MENU_InGame15 /*"Debug Menu"				*/,	NULL,						&MENU_DebugMode,		MenuChange,				MenuItemDrawName),
++#endif
+ 					  					  
+ 					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } 
+ };
+@@ -3205,7 +3236,7 @@ bool Turned[6], LastTurned[6], RotateSetup, DoHighlight,
  	 OnRotateVDU, OnVDUflip, RotVDU, PanDone, VDU_Active;
  
  
@@ -2012,7 +2110,7 @@ index 71d8063..8466501 100755
  
  POLYANIM *PolyAnim[6];
  MXLOADHEADER * Mxloadheader[6];
-@@ -3991,7 +3997,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
+@@ -3991,7 +4022,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
  
  	if ( TitleModelSet[ Model ].DoIMorph )
  	{
@@ -2021,7 +2119,7 @@ index 71d8063..8466501 100755
  
  		for( Group = 0; Group < mxaheader->num_groups; Group++ )
  		{
-@@ -4167,7 +4173,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
+@@ -4167,7 +4198,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
  		}
  	}else
  	{
@@ -2030,7 +2128,27 @@ index 71d8063..8466501 100755
  
  		for( Group = 0; Group < mxheader->num_groups; Group++ )
  		{
-@@ -4948,7 +4954,7 @@ bool DisplayTitle(void)
+@@ -4927,6 +4958,19 @@ Display Solid Lines
+ 	return true;
+ }
+ 
++#ifdef FORSAKEN_PORT
++// The first two labels of the second disc say "death match", dim and lit: the empty label of the same picture instead
++static void BlankDiscLabel( POLYANIM *anim )
++{
++	static const TANIMUV blank[4] = { { 0.953F, 0.590F }, { 0.953F, 0.680F }, { 0.484F, 0.680F }, { 0.484F, 0.590F } };
++	int i;
++
++	for ( i = 0; i < 8 && i < anim->frames * anim->vertices; i++ )
++		anim->UVs[ i ] = blank[ i % 4 ];
++	anim->currentframe = (u_int16_t) -1;	// shown again even if it is the label of now
++}
++#endif
++
+ /*===================================================================
+ 	Procedure	:		Title Display...
+ 
+@@ -4948,10 +4992,14 @@ bool DisplayTitle(void)
  
  	   	for (i=0; i<6; i++)
  		{
@@ -2039,7 +2157,14 @@ index 71d8063..8466501 100755
  			PolyAnim[i] = Mxloadheader[i]->Group[0].polyanim[0];
  			PolyAnim[i]->newframe = CurrentTextures[i];
  			PolyAnim[i]->State = TEXTUREANIM_Stop;
-@@ -4991,7 +4997,7 @@ bool DisplayTitle(void)
++#ifdef FORSAKEN_PORT
++			if ( i == TITLE_MODEL_Disc2 )
++				BlankDiscLabel( PolyAnim[i] );
++#endif
+ 		}
+ 
+ 		if ((CurrentDiscHighlight >= 0) && (CurrentDiscHighlight < 6))
+@@ -4991,7 +5039,7 @@ bool DisplayTitle(void)
  		SetFOV( START_FOV );	// in case player was using nitro when finishing level!
  
  		if (UseNewMenus)
@@ -2048,7 +2173,7 @@ index 71d8063..8466501 100755
  
  		switch ( QuickStart )
  		{
-@@ -5002,9 +5008,9 @@ bool DisplayTitle(void)
+@@ -5002,9 +5050,9 @@ bool DisplayTitle(void)
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
@@ -2060,7 +2185,7 @@ index 71d8063..8466501 100755
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  
-@@ -5017,9 +5023,9 @@ bool DisplayTitle(void)
+@@ -5017,9 +5065,9 @@ bool DisplayTitle(void)
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
@@ -2072,7 +2197,7 @@ index 71d8063..8466501 100755
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
-@@ -5033,20 +5039,20 @@ bool DisplayTitle(void)
+@@ -5033,20 +5081,20 @@ bool DisplayTitle(void)
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
@@ -2097,7 +2222,7 @@ index 71d8063..8466501 100755
  	//VduAnim = VduHeader->Group[0].polyanim[0];
  	//VertPtr = VduAnim->vert;
  
-@@ -5148,7 +5154,7 @@ Event handling
+@@ -5148,7 +5196,7 @@ Event handling
  	else
  	{
  		if( MyGameStatus == STATUS_Title )
@@ -2106,7 +2231,7 @@ index 71d8063..8466501 100755
  		SetFOV(START_FOV);
  	}
  
-@@ -5786,7 +5792,7 @@ void MenuBackSpecific( MENU *Menu, bool UseExitFuncs )
+@@ -5786,7 +5834,7 @@ void MenuBackSpecific( MENU *Menu, bool UseExitFuncs )
  {
  	IgnoreMenuFuncs = !UseExitFuncs;
  	
@@ -2115,7 +2240,7 @@ index 71d8063..8466501 100755
  		MenuBack();
  
  	IgnoreMenuFuncs = false;
-@@ -9572,7 +9578,7 @@ bool TintModelVertices( u_int16_t Model, float percent, EXCLUDEDVERTICES *Exclud
+@@ -9572,7 +9620,7 @@ bool TintModelVertices( u_int16_t Model, float percent, EXCLUDEDVERTICES *Exclud
  	int NumberToExclude;
  	int ExcludedSoFar = 0;
  
@@ -2124,7 +2249,7 @@ index 71d8063..8466501 100755
  
  	for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
  	{
-@@ -9662,7 +9668,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
+@@ -9662,7 +9710,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
  
  	if ( TitleModelSet[ Model ].DoIMorph )
  	{
@@ -2133,7 +2258,7 @@ index 71d8063..8466501 100755
  
  		*minoffset = 0.0F;
  		*maxoffset = 0.0F;
-@@ -9693,7 +9699,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
+@@ -9693,7 +9741,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
  		}
  	}else
  	{
@@ -2142,7 +2267,7 @@ index 71d8063..8466501 100755
  
  		*minoffset = 0.0F;
  		*maxoffset = 0.0F;
-@@ -9743,7 +9749,7 @@ bool MakeTranslucent( u_int16_t Model )
+@@ -9743,7 +9791,7 @@ bool MakeTranslucent( u_int16_t Model )
  
  	if ( TitleModelSet[ Model ].DoIMorph )
  	{
@@ -2151,7 +2276,7 @@ index 71d8063..8466501 100755
  
  		for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
  		{
-@@ -9805,7 +9811,7 @@ bool MakeTranslucent( u_int16_t Model )
+@@ -9805,7 +9853,7 @@ bool MakeTranslucent( u_int16_t Model )
  		return true;
  	}else
  	{
@@ -2160,7 +2285,7 @@ index 71d8063..8466501 100755
  
  		for( Group = 0; Group < DstMxloadheader->num_groups; Group++ )
  		{
-@@ -9876,7 +9882,7 @@ bool TintOneVertex( u_int16_t Model, u_int16_t Group, u_int16_t ExecBuf, int Ver
+@@ -9876,7 +9924,7 @@ bool TintOneVertex( u_int16_t Model, u_int16_t Group, u_int16_t ExecBuf, int Ver
  	u_int8_t red, green, blue, alpha;
  	u_int8_t vred, vgreen, vblue, valpha;
  
@@ -2169,7 +2294,24 @@ index 71d8063..8466501 100755
  
  	if (!(FSLockVertexBuffer(&DstMloadheader->Group[ Group ].renderObject[ExecBuf], &DstlpD3DLVERTEX)))
  	{
-@@ -12977,15 +12983,15 @@ void GetTVCoords( POLY *poly, float zoffset )
+@@ -12571,6 +12619,16 @@ void InitScreenFonts (void)
+ 		TextLookup[font][(u_int8_t)'ñ'] = 69 + offset; 
+ 		TextLookup[font][(u_int8_t)'Ñ'] = 69 + offset;
+ 		TextLookup[font][(u_int8_t)'ß'] = TextLookup[font][(u_int8_t)'B'];
++
++		// The code here gives letters the place of their lower edge, for boxes, bars and the cursor as well, but the font
++		// of Remastered's data hangs them below it
++		for (i=0; Title_Fonts_Header && i<256; i++)
++		{
++			BIT_INFO *bit = Title_Fonts_Header->Bit_Info + (int16_t)TextLookup[font][i];
++			OFF_INFO *off = Title_Fonts_Header->Off_Info + bit->startbit;
++			if ( TextLookup[font][i] && off->yoff == 0 )
++				off->yoff = -Title_Fonts_Header->Box_Info[ off->box & 0x0fff ].ysize;
++		}
+ 		
+ /*
+   128  Ç ( 199 )  144  É ( 201 )  160  á ( 225 )   
+@@ -12977,15 +13035,15 @@ void GetTVCoords( POLY *poly, float zoffset )
  	int g, e, vert;
  	LPLVERTEX VertPtr;
  
@@ -2190,7 +2332,7 @@ index 71d8063..8466501 100755
  					
  					switch( vert )
  					{
-@@ -14054,7 +14060,7 @@ void MenuItemBackFromError ( MENUITEM *Item )
+@@ -14054,7 +14112,7 @@ void MenuItemBackFromError ( MENUITEM *Item )
  	CheckMenuTimer();
  	for (i = 0; i < ErrorMoveBackBy; i++)
  	{
@@ -2199,7 +2341,7 @@ index 71d8063..8466501 100755
  		{
  			MenuBack();
  			CheckMenuTimer();
-@@ -14772,7 +14778,7 @@ void AfterSpecialMessage( MENUITEM *Item )
+@@ -14772,7 +14830,7 @@ void AfterSpecialMessage( MENUITEM *Item )
  
  	ReleaseView();
  	MyGameStatus = STATUS_Title;

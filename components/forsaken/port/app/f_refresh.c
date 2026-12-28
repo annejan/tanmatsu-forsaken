@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 //
 // Times every refresh of the panel, to find light-blue blinks without eyes. From tanmatsu-descent3's f_refresh.c, after
 // tanmatsu-unreal's and tanmatsu-halflife's main/refresh_watch.c.

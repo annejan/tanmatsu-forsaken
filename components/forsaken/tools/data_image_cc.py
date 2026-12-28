@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Compiler launcher that moves a source file's initialised data to PSRAM.
 
 The game has about 180 KB of tables with start values (the states of every
