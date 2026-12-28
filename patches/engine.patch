@@ -3775,6 +3775,26 @@ index 47d6309..b422776 100755
  	int16_t		NumVerts;
  	u_int16_t		Model;
  	u_int16_t		group;
+diff --git a/trigarea.c b/trigarea.c
+index b8a12b9..62b0db8 100755
+--- a/trigarea.c
++++ b/trigarea.c
+@@ -108,6 +108,7 @@ bool TriggerAreaload( char * Filename )
+ 		free(Zones);
+ 		Zones = NULL;
+ 	}
++	NumZones = 0;	// a mission without a .zon file kept the last one's number, and a save there read from nowhere
+ 	for( i = 0 ; i < MAXGROUPS ; i++ )
+ 	{
+ 		GroupTriggerArea_player[i] = NULL;      
+@@ -342,6 +343,7 @@ void ReleaseTriggerArea( void )
+ 		free(Zones);
+ 		Zones = NULL;
+ 	}
++	NumZones = 0;	// a mission without a .zon file kept the last one's number, and a save there read from nowhere
+ }
+ 
+ 
 diff --git a/triggers.c b/triggers.c
 index 2927b4e..1d85aec 100755
 --- a/triggers.c

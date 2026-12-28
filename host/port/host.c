@@ -70,6 +70,9 @@ void f_host_memory(f_memory_t* m) {
     memset(m, 0, sizeof(*m));
     m->psram = heap_now, m->psram_lowest = heap_most;
 }
+void f_host_refreshes(uint32_t* all, uint32_t* late) {
+    *all = *late = 0;
+}
 void f_host_exit(int code) {
     fprintf(stderr, "%d: EXIT %d, heap at most %u kB, now %u\n", picture, code, (unsigned)(heap_most / 1000), (unsigned)(heap_now / 1000));
     exit(code);

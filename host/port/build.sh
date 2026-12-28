@@ -18,7 +18,7 @@ tr ' ' '\n' < "$root/host/sources.txt" | grep . | xargs -P2 -I{} sh -c '[ -z "$A
   extra=; [ {} = main ] && extra=-Dmain=forsaken_main
   nice -n 10 gcc $CFLAGS $extra -c "$ENGINE/{}.c" -o "$OUT/{}.o" 2> "$OUT/{}.err" || { echo "FAIL {}"; grep -m3 error "$OUT/{}.err"; exit 1; }' || exit 1
 for f in sdl12 parts render run; do gcc $CFLAGS -c "$port/port/$f.c" -o "$OUT/port_$f.o" || exit 1; done
-for f in "$port/port/draw.c" "$port/port/f_pack.c" "$port/port/f_sound.c" "$port/port/f_music.c" "$port/port/f_vorbis.c" "$port/port/libc.c" "$root/host/port/host.c"; do gcc $F $count -Wall -std=gnu17 -D_GNU_SOURCE -c "$f" -o "$OUT/port_$(basename "$f" .c).o" || exit 1; done
+for f in "$port/port/draw.c" "$port/port/f_pack.c" "$port/port/f_sound.c" "$port/port/f_music.c" "$port/port/f_vorbis.c" "$port/port/libc.c" "$port/port/run_at.c" "$root/host/port/host.c"; do gcc $F $count -Wall -std=gnu17 -D_GNU_SOURCE -c "$f" -o "$OUT/port_$(basename "$f" .c).o" || exit 1; done
 g++ $F -std=gnu++17 -fno-math-errno -c "$kit/src/tpk_raster.cpp" -o "$OUT/tpk_raster.o" || exit 1
 g++ -m32 $S $wrap -o "$OUT/forsaken" "$OUT"/*.o -lm -lpthread
 if [ -n "${KILLTEST:-}" ]; then

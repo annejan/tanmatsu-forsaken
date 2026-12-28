@@ -23,6 +23,7 @@
 #include "freertos/task.h"
 #include "nvs_flash.h"
 #include "f_tanmatsu.h"
+#include "run_at.h"
 #include "tpk_crashlog.h"
 #include "tpk_sdlog.h"
 
@@ -101,6 +102,10 @@ void app_main(void) {
     tpk_sdlog_flush();
     if (crashed) {
         ESP_LOGW(TAG, "The previous run crashed (reset reason %d)", (int)esp_reset_reason());
+    }
+    if (crashed && f_run_goes_on()) {
+        ESP_LOGW(TAG, "A run that nobody plays goes on with its next mission");
+    } else if (crashed) {
         // This run only reports the crash of the previous one.
         tpk_sdlog_stop();
         bsp_device_restart_to_launcher();

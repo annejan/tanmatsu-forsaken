@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "f_host.h"
 #include "f_tanmatsu.h"
 #include "esp_attr.h"
 #include "esp_log.h"
@@ -82,6 +83,10 @@ IRAM_ATTR esp_err_t __wrap_dw_gdma_channel_enable_ctrl(dw_gdma_channel_handle_t 
 void f_refresh_picture(void) {
     pictures++;
     shown_ms = (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+void f_host_refreshes(uint32_t* all, uint32_t* so_late) {
+    *all = refreshes, *so_late = late;
 }
 
 // For the heartbeat: every late refresh, whom it held up, and what the picture did
