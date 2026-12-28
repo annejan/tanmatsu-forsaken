@@ -8,10 +8,13 @@
 //                    It does not look whether a way leads there.
 //   TRIGS=a=1,b=2    sets variables at picture 100; VARS=1 prints all of them now and then
 //   LATE=1           the end does not count before all are dead or nothing has died for 2400 pictures: is the rest of the chain whole?
+//   LOOK=n           the player stands before enemy n and looks at it (DIST=250 away), and it is awake; WATCH=n tells about enemy n
+//   STAND=x,y,z,room the player stays at this place
 //   STOP=1           leaves at the end of the mission, or when nothing has died for a long time
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include "main.h"
 #include "new3d.h"
 #include "quat.h"
@@ -43,12 +46,21 @@ static void everywhere(void) {
     if (n == 800) for (BGOBJECT* b = FirstBGObjectUsed; b; b = b->NextUsed) { if (!b->Locked && b->OpenedBy & 3) OpenDoor(b->Index); if (b->BumpTrigModPtr) ApplyTriggerMod(b->BumpTrigModPtr); if (b->ShotTrigModPtr) ApplyTriggerMod(b->ShotTrigModPtr); }
     if (n == 801) for (u_int16_t i = FirstPickupUsed; i != (u_int16_t)-1; i = Pickups[i].Prev) if (Pickups[i].TriggerModPtr) { ApplyTriggerMod(Pickups[i].TriggerModPtr); Pickups[i].TriggerModPtr = NULL; }
 }
+#include "bsp.h"
+static void look(ENEMY* e) {
+    OBJECT* o = &Ships[WhoIAm].Object; float dist = getenv("DIST") ? atof(getenv("DIST")) : 250; VECTOR up = {0, 1, 0};
+    if (!(e->Status & 1)) { if (pic == 40) { e->GenerationDelay = 1; e->GenType = 1; } return; }
+    for (int i = 0; i < 24; i++) { float a = i * 6.2832f / 24; VECTOR d = {sinf(a), i & 1 ? .3f : 0, cosf(a)}, p = e->Object.Pos; p.x -= d.x * dist; p.y -= d.y * dist; p.z -= d.z * dist; if (PointInsideSkin(&p, e->Object.Group)) { o->Pos = p; o->Group = e->Object.Group; QuatFromDirAndUp(&d, &up, &o->Quat); return; } }
+}
 void __wrap_ProcessEnemies(void) {
     int k = getenv("KILL") ? atoi(getenv("KILL")) : 0, i;
     if (LevelNum != level) { level = LevelNum; pic = 0; last = 0; ended = 0; places(); }
     __real_ProcessEnemies(); pic++;
     if (getenv("EVERYWHERE") && pic > 30 && framelag > 0) everywhere();
     if (getenv("VARS") && pic % 900 == 899) { printf("VARS"); for (i = 0; i < NumOfTrigVars; i++) printf(" %.32s=%d", TrigVars[i].Name, TrigVars[i].State); puts(""); }
+    if (getenv("LOOK") && pic >= 40) look(&Enemies[atoi(getenv("LOOK"))]);
+    if (getenv("STAND") && pic >= 40) { OBJECT* o = &Ships[WhoIAm].Object; int r; sscanf(getenv("STAND"), "%f,%f,%f,%d", &o->Pos.x, &o->Pos.y, &o->Pos.z, &r); o->Group = r; }
+    if (getenv("WATCH") && pic % 60 == 0) { ENEMY* e = &Enemies[atoi(getenv("WATCH"))]; OBJECT* o = &Ships[WhoIAm].Object; float x = e->Object.Pos.x - o->Pos.x, y = e->Object.Pos.y - o->Pos.y, z = e->Object.Pos.z - o->Pos.z; printf("KILL watch %d: status %d mode %d room %d at %.0f %.0f %.0f shield %.0f, %.0f from the player (room %d, shield %.0f), flags %x, shots %d\n", pic, e->Status, e->Object.AI_Mode, e->Object.Group, e->Object.Pos.x, e->Object.Pos.y, e->Object.Pos.z, e->Object.Shield, sqrtf(x * x + y * y + z * z), o->Group, o->Shield, e->AIFlags, e->BulletID); }
     if (pic == 100 && getenv("TRIGS")) { char s[500], *w; strcpy(s, getenv("TRIGS")); for (w = strtok(s, ","); w; w = strtok(NULL, ",")) { char* e = strchr(w, '='); *e = 0; for (i = 0; i < NumOfTrigVars; i++) if (!strcmp(TrigVars[i].Name, w)) { printf("KILL sets %s to %s\n", w, e + 1); ModifyTriggerVar(&TrigVars[i], 0, atoi(e + 1)); } } }
     if (k && pic > 30 && pic % k == 0 && framelag > 0) {
         ENEMY* e = FirstEnemyUsed; while (e && !(e->Alive && (e->Status & 1))) e = e->NextUsed;

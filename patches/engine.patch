@@ -493,7 +493,7 @@ index 388b30d..696d988 100755
  		// while were not at the end of the file
  		} while ( !feof( f ) );
 diff --git a/enemies.c b/enemies.c
-index c6386bf..2dd9559 100755
+index c6386bf..8cd6557 100755
 --- a/enemies.c
 +++ b/enemies.c
 @@ -68,8 +68,8 @@ extern	SHIPCONTROL control;
@@ -809,7 +809,7 @@ index c6386bf..2dd9559 100755
 +		NO_PRIMARY,		//	BYTE	PrimaryWeaponType;			// which Primaryt weapon do I Fire...
 +		NO_SECONDARY,		//	BYTE	SecondaryWeaponType;		// which Primaryt weapon do I Fire...
 +		{
-+			AI_BEHAVIOUR_ATTACK_ONSITE | AI_BEHAVIOUR_ATTACK_FIND | AI_BEHAVIOUR_ICANTPITCH | AI_BEHAVIOUR_NOBOB,
++			AI_BEHAVIOUR_ATTACK_ONSITE | AI_BEHAVIOUR_ATTACK_FIND | AI_BEHAVIOUR_ICANTPITCH | AI_BEHAVIOUR_NOBOB | AI_BEHAVIOUR_DONTSTOPANDTURN,
 +			0.8F,		// float	Anticipate_Move;
 +			0.0F,		// float	NetworkRange;
 +			0.0F,		// Avoid_Primary

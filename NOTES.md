@@ -179,8 +179,10 @@ at words and keeps a message where it is as long as it lives; the original puts 
   13,154 pictures). Source: `patches/engine.patch`, `tload.c`, GetLevelTexturePath. Badge: no. Belongs: diagnostics.md.
 - Test menus with random walks: only the keys (or only the pad's buttons) that the player has, then Escape ten times. Log menu and line; compare what keys and pad reach. 290 walks took minutes.
   Source: `host/port/host.c`, `menus` in `port/run.c`. Badge: no. Belongs: input.md.
-- ESP-IDF 6.0.2's stdio goes to the file in pieces of 128 bytes (`BUFSIZ` of picolibc). A saved game that is written with many `fwrite()` needs its own buffer: 3100 writes became 25. Source: `components/forsaken/port/f_pack.c`,
-  disk_open(). Badge: no. Belongs: storage-memory.md.
+- The buffer of a file from `fopen()` in ESP-IDF 6.0.2 (picolibc 1.8.10) is `st_blksize` of the file, on FAT `CONFIG_FATFS_VFS_FSTAT_BLKSIZE`: 8192 in this app. 128 bytes (`BUFSIZ`) only when that option is 0. An earlier
+  version of this bullet said 128 for every file and "3100 writes became 25"; it was about 50. A file from `funopen()` always has 128 bytes, inside the FILE itself (`calloc(208)`, buffer from byte 80 to the end of the block).
+  So picolibc's fault with a full buffer (a byte behind it by the next `fputc()`/`fputs()`/`fprintf()`) hits a `funopen()` file far more often, and writes into the head of the next heap block. An own file layer over
+  `funopen()` needs the repair at link time. Source: disassembly of `funopen` and `__bufio_buffer_allocate_locked` in this app's ELF; `components/forsaken/port/f_pack.c`, disk_open(); `components/picolibc_put_fix`. Badge: no. Belongs: storage-memory.md.
 - When an engine leaves out things that it does not know, keep their place in the table: files name things by number. It mended seven missions out of nine together with two small rules. Source: NOTES.md "Missions without a reachable end", `enemies.c` KeepMissingEnemy(). Badge: no. Belongs: choosing.md.
 - Whether a mission can end is a question of data: dump triggers, doors and rooms after loading and compute what can be reached. The levels that are surely good are the test of the method.
   Source: NOTES.md, the same. Badge: no. Belongs: choosing.md.

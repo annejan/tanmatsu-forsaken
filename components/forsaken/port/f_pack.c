@@ -221,7 +221,10 @@ static open_t* load(const entry_t* e) {
 }
 
 // ---- Files on the card itself: saved games, pilots, settings ----
-// The badge's stdio goes to the card for each 128 bytes. A saved game has 400 kB: 3100 calls and 780 single sectors.
+// In pieces of 16 kB. A file of fopen() has a buffer of CONFIG_FATFS_VFS_FSTAT_BLKSIZE, 8192 bytes in this app: a saved game
+// of 400 kB is about 50 writes that way and 25 this way. One of funopen(), as here, has 128 bytes that go to disk_write(), so to
+// memory. That small buffer often fills to its last byte, where picolibc 1.8.10 writes one byte too far
+// (components/picolibc_put_fix has the repair).
 #define PIECE (16 * 1024)
 typedef struct {
     int      fd;
