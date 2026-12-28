@@ -44,15 +44,15 @@ Fitted on the log of the first run (`SCOUT.md`, "On the badge"): with both cores
 
 Computed on 2026-12-28 from each mission's triggers, doors, enemies, pickups and the ways between its rooms (all 32 missions; everything that is there counts as reachable for a player).
 Nobody has played them to the end. The 19 missions without N64 enemies all come out with an end, and so do `defend2`, `starship`, `munitions` and `biolab`. Nine had none.
-**Seven of the nine are repaired, `ramqan` and `blackhole` are not:**
+**All nine are repaired:**
 
 | Mission | What was missing | Now |
 |---|---|---|
 | `powerdown`, `temple` | the wrong enemies woke | every enemy has its place in the list; all of them wake, all rooms can be reached |
 | `nuken64`, `shipn64`, `aztec64`, `tuben64` | nothing sets LEVEL_END; a variable NME_COUNT is set in the start room | **inferred:** the mission ends when all enemies are dead |
 | `genstation` | event 28, when four cores are done, had no action | **inferred:** event 28 ends the mission |
-| `ramqan` | the boss Ramqan (102, his death moves object 19) and four shield turrets (103, their death gives pickup 10) | open, see "Stand-ins" |
-| `blackhole` | nine Ghosts (108) that count among the kills that bring out the parts of the gun; the last part ends the mission. The parts (102 to 105) are there as ammunition and keep their triggers | open, see "Stand-ins" |
+| `ramqan` | the boss Ramqan (102, his death moves object 19) and four shield turrets (103, their death gives pickup 10) | they are there, see "Three enemies of the N64 game" |
+| `blackhole` | nine Ghosts (108) that count among the kills that bring out the parts of the gun; the last part ends the mission. The parts (102 to 105) are there as ammunition and keep their triggers | the Ghosts are there |
 
 - **Places.** The engine left an unknown enemy out, and each later one moved up a place. Events and formations name enemies by place, so they woke a wrong one or none (98 of 105 such events in `biolab`, 118 of 134 in
   `powerdown`). `KeepMissingEnemy()` in `enemies.c` takes the place off the free list and marks it; it is never used nor alive. Checked in the engine: in all 32 missions every enemy stands in the place that its file
@@ -68,28 +68,25 @@ Nobody has played them to the end. The 19 missions without N64 enemies all come 
   delayed trigger was lost, the four cores too. A fault of the original; `temple` and `azt-sp01` have such areas too, and three missions have one that only leads to the end. Now a half of the queue is kept for triggers that do not wait yet (`AddTriggerModQue()`).
 - **Events 25 to 30** other than 28 do nothing in this engine and are harmless. 27 changes how an enemy behaves, 25 and 26 switch something on and off (not known what).
 
-### Stand-ins (not built)
+### Three enemies of the N64 game
 
-What a stand-in needs, for the two missions that are left. In general: an entry in `LoadEnemies` and `PreLoadEnemies` that turns the N64 type into one of the engine's, with the same trigger, place in the list, pickup and way of waking,
-and a strength of its own. The values are Remastered's (`defs/n64Enemies.txt`); the engine writes its own times GLOBAL_SCALE (0.25), and they are given here after it.
+`EnemyTypeOfN64()` in `enemies.c` turns the file's numbers 102, 103 and 108 into three new types of the engine: `ENEMY_Boss_Ramqan`, `ENEMY_ShieldTurret`, `ENEMY_Ghost`. They hold in every mission, so 64 enemies that were
+missing are there: the Ghosts of `nuken64`, `shipn64`, `aztec64`, `tuben64`, `genstation` and `blackhole`, the shield turrets of `powerdown`, `biolab` and `ramqan`, and the boss.
 
-| Enemy | Where | Its death | Remastered's values | Nearest in the engine |
-|---|---|---|---|---|
-| Shield turret 103 | `ramqan` #62 to #65, awake from the start | each adds 1 to `shieldT`; at 4 comes pickup 10 | strength 256, radius 220, range 512 to 8192, one gun, the animations of the pulse turret | PulseTurret (2): strength 256, but radius 75 and range to 1152. `ramqan` does not load `pulse.cob` yet; DuelTurret (1, strength 768, radius 75) is loaded |
-| Shield turret 103 | `ramqan` #69 to #72, in the last room | no trigger: may stay away | the same | the same |
-| Boss Ramqan 102 | `ramqan` #78, woken by event | sets `RamqanDed`: object 19 moves and a message comes | strength 15000, radius 250, speed 5.5, three guns (pulsar, solaris, scatter), jumps along the nodes | no boss jumps. BigGeek (22) or Avatar (23) fly freely, strength 2048 and 4096, radius 225, slower (1.5 and 2.5 in Remastered). Metatank (21) follows a spline; not looked at whether the mission has one |
-| Ghost 108 | `blackhole` #24, #25 (awake), #32, #36, #37, #40 (after 25, 5, 2, 15 seconds) | each adds 1 to `death1`; at 20 comes pickup 5 | strength 80, radius 75, speed 6, invisible at times, blue pulsar | Shade (16): flies, invisible at times, loaded already; radius 75, strength 256, so it wants the strength 80 |
-| Ghost 108 | `blackhole` #7, #8 (woken by event), #11 (awake) | each adds 1 to `death3`; at 10 comes pickup 7 | the same | the same |
-
-- Their own models are in the data (`bgobjects/n64/ramqan.cob`, `shieldturret.cob`, `models/n64/ghost.mx`), in formats that the engine reads; not tried. Their sounds, weapons and behaviour have no code.
-- The messages and the gallery would still name the engine's enemy.
-- **A way without stand-ins:** let the missing count as dead in these two missions too, as in the four above (one condition in `ProcessMissingEnemies()`). By the computation both then have an end and nobody sleeps for ever, but `ramqan` loses its
-  boss: object 19 would move as soon as the boss should wake.
-- The other N64 enemies (Manmech, CargoDrone, Maldroid, Enforcer, DreadNaught) block no mission's end.
+- **From the data:** their own models (`models/n64/ghost.mx`, `bgobjects/n64/shieldturret.cob`, `ramqan.cob`) load as they are, with the texture `nme3`. Strength, radius, speeds, ranges, rates of fire, guns, where a gun sits
+  and what its shots leave from are Remastered's (`defs/n64Enemies.txt`, `enemyGuns.txt`, `firePos.txt`; there z is up and y is forward).
+- **Different from Remastered:** its boss jumps along its path; no enemy of this engine jumps, so it flies, level, as the Avatar does. In the test it stays in its room (Cube.000) and shoots from there into the arena below.
+  Shots are the nearest that the engine has: the red enemy pulsar for the blue one; for the boss 10 shots of 32 where Remastered has 20 of 15 in the same time; the engine's own solaris and scatter rockets.
+  A hidden Ghost is its own model drawn see-through (Remastered has a shader). Chances to avoid a shot are converted (0.6 is 2.5 here). No sounds of their own.
+- **Checked on the PC** (`host/port/kill.c`): all three shoot at a player before them; every kill counts; `shieldT` comes to 4, `RamqanDed` to 1, `death1` to 20, `death3` to 10; both missions end; so do the other missions with
+  these types. Save, load and save under address checks in `ramqan`, `blackhole`, `genstation`, `nuken64`, `powerdown` and `biolab`: nothing new. Not checked: how hard they are for a player. The boss has 15000, the engine's
+  strongest boss 4096.
+- **Still missing** (they block no mission's end): Manmech (`starship`), CargoDrone (`defend2`), Maldroid (`temple`), DreadNaught (`munitions`), Enforcer (`biolab` 12, `genstation` 6, `nuken64` 4). In `nuken64` they count as dead
+  when they would appear.
 
 ## Saved games
 
-The file has a version (`LOADSAVE_VERSION_NUMBER`, now 6). A save of another version is not loaded: its line says "too old to load", on the title's screen and in flight, and Enter does nothing. The slot counts as used and can be saved over.
+The file has a version (`LOADSAVE_VERSION_NUMBER`, now 7). A save of another version is not loaded: its line says "too old to load", on the title's screen and in flight, and Enter does nothing. The slot counts as used and can be saved over.
 The original warned of a crash and loaded it. Raise the number whenever places in lists or the order of fields change.
 
 ## Known warts

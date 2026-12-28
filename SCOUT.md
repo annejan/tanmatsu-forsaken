@@ -232,7 +232,7 @@ Menus work with arrows, Enter and Escape alone (measured for the start of a miss
 2. USB pad and mouse with Descent 3's layout; the title and the menus. The pad works on the badge; the keys were tried on the PC with scripts.
 3. Sound: effects run on the badge. Music is made, off by default, not heard on the badge yet.
 4. Play tests of all missions.
-5. The nine missions without an end: seven are repaired (NOTES.md). `ramqan` and `blackhole` want stand-ins; after that the N64 enemies' own behaviour.
+5. The nine missions without an end are repaired (NOTES.md). Five types of N64 enemies are still missing; they block no end.
 6. Save files without pointers (issue #333), a play test by a person, the README with the way to GOG and the converter.
 
 The converter needs Python on a PC today. For a release it should run in the browser or on the badge.
@@ -267,6 +267,6 @@ the most seen is 869 for moving things. Unaligned reads happen while loading (1.
 
 ## Decided
 
-1. All 32 missions stay in; seven of the nine without a reachable end are repaired, `ramqan` and `blackhole` are not (NOTES.md). Stand-in enemies are a later step.
+1. All 32 missions stay in; the nine without a reachable end are repaired (NOTES.md).
 2. 400x240. No sharper mode now.
 3. The rasteriser is in the port kit under MIT; Forsaken is its first user.
