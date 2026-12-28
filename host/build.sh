@@ -12,7 +12,7 @@ CFLAGS="-m32 -std=gnu99 -fcommon -fpermissive -w -g ${OPT:--O2} $S -fno-strict-a
 mkdir -p "$OUT"
 export CFLAGS OUT ENGINE
 tr ' ' '\n' < "$here/sources.txt" | grep . | xargs -P2 -I{} sh -c \
-  '[ -z "${ALL:-}" ] && [ "$OUT/{}.o" -nt "$ENGINE/{}.c" ] && exit 0; nice -n 10 gcc $CFLAGS -c "$ENGINE/{}.c" -o "$OUT/{}.o" 2> "$OUT/{}.err" || echo "FAIL {}"'
+  '[ -z "${ALL:-}" ] && [ "$OUT/{}.o" -nt "$ENGINE/{}.c" ] && exit 0; nice -n 10 gcc $CFLAGS -c "$ENGINE/{}.c" -o "$OUT/{}.o" 2> "$OUT/{}.err" || { echo "FAIL {}"; exit 1; }' || exit 1
 for f in "$here"/*.c; do gcc $CFLAGS -c "$f" -o "$OUT/host_$(basename "$f" .c).o" || exit 1; done
 # D3=<checkout of tanmatsu-descent3>: draw with its rasteriser (needs DEFS=-DD3RAS as well)
 LD=gcc

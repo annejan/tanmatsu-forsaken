@@ -1,0 +1,24 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: MIT
+//
+// Forsaken on the Tanmatsu: what main/ and port/app share.
+#pragma once
+#include <stdbool.h>
+
+#define F_SD_MOUNT "/sd"
+#define F_FOLDER   "/forsaken"
+#define F_GAME_DIR F_SD_MOUNT F_FOLDER
+#define F_FOOTER   "Power button: back to the launcher"
+
+void f_tanmatsu_start(void);  // starts the game on a task of its own and returns
+void f_tanmatsu_quit(void);   // back to the launcher from any task; does not return
+
+void f_screen_show(const char* message, const char* footer);
+void f_screen_end(void);
+
+void f_input_start(void);
+void f_input_stop(void);
+void f_input_log(void);  // for the heartbeat
+
+void f_refresh_picture(void);  // the game shows a picture
+void f_refresh_log(void);

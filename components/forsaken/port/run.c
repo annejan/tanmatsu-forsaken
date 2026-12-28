@@ -1,0 +1,261 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Once a picture: how fast the game is, every second in the log, and runs that nobody plays. run.txt in the game's folder
+// asks for such a run; without it the game starts with its title, as for a player.
+//
+//   level vol2    start this mission by itself; by name, because the engine leaves out missions that are not on the card
+//   still 20      seconds at the start place; then the views of every room of the mission in turn
+//   view_ms 250   how long each of the four views of a room stands
+//   next biolab   then this mission; more lines give more of them; "all" for all that there are
+//   fly           the player flies: no views, nothing is unhurt
+//   end           back to the launcher after the last one
+//   seconds 240   at most
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "draw.h"
+#include "f_host.h"
+#include "main.h"
+#include "mload.h"
+#include "new3d.h"
+#include "quat.h"
+#include "compobjects.h"
+#include "bgobjects.h"
+#include "object.h"
+#include "networking.h"
+#include "ships.h"
+#include "title.h"
+#include "file.h"
+
+extern MLOADHEADER Mloadheader;
+extern GLOBALSHIP  Ships[];
+extern BYTE        WhoIAm;
+extern u_int8_t    MyGameStatus;
+extern int16_t     NewLevelNum, LevelNum, NumLevels;
+extern char        ShortLevelNames[][32];
+extern bool        QuitRequested, GodMode, GodModeOnceOnly;
+extern int64_t     render_us;
+extern size_t      tex_bytes;
+extern MENUSTATE   MenuState;
+bool StartASinglePlayerGame(void*);
+bool InitLevels(char*);
+
+bool f_menu_open(void) {
+    return CurrentMenu != NULL;
+}
+bool f_in_flight(void) {
+    return MyGameStatus == STATUS_SinglePlayer;
+}
+bool f_binding_a_key(void) {
+    return CurrentMenu != NULL && (MenuState == MENUSTATE_Keydef || MenuState == MENUSTATE_Keydef2);
+}
+
+// ---- run.txt ----
+#define MISSIONS_MAX 40
+static char wanted[MISSIONS_MAX][32];
+static int  missions[MISSIONS_MAX], mission_count, still_s = 20, view_ms = 250, limit_s;
+static bool fly, end;
+static void read_run(void) {
+    FILE* f = file_open("run.txt", "r");
+    char  line[80], word[20], name[32];
+    while (f != NULL && fgets(line, sizeof(line), f) != NULL) {
+        name[0] = 0;
+        if (sscanf(line, "%19s %31s", word, name) < 1) {
+            continue;
+        }
+        const int n = atoi(name);
+        if ((!strcasecmp(word, "level") || !strcasecmp(word, "next")) && mission_count < MISSIONS_MAX) {
+            snprintf(wanted[mission_count++], sizeof(wanted[0]), "%s", name);
+        }
+        still_s = !strcasecmp(word, "still") ? n : still_s;
+        view_ms = !strcasecmp(word, "view_ms") && n > 0 ? n : view_ms;
+        limit_s = !strcasecmp(word, "seconds") ? n : limit_s;
+        fly |= !strcasecmp(word, "fly");
+        end |= !strcasecmp(word, "end");
+    }
+    if (f != NULL) {
+        fclose(f);
+    }
+}
+
+// The engine's numbers of the missions, once it has its list
+static void find_missions(void) {
+    int count = 0;
+    for (int i = 0; i < mission_count; i++) {
+        bool found = false;
+        for (int k = 0; k < NumLevels; k++) {
+            if (count < MISSIONS_MAX && (!strcasecmp(wanted[i], ShortLevelNames[k]) || !strcasecmp(wanted[i], "all"))) {
+                missions[count++] = k;
+                found             = true;
+            }
+        }
+        if (!found) {
+            f_log("RUN no mission %s here", wanted[i]);
+        }
+    }
+    mission_count = count;
+}
+
+// ---- How fast ----
+#define STEPS 400  // of half a millisecond
+static uint16_t steps[STEPS + 1];
+static uint32_t of_mission, worst_us, most, lost_pictures;
+static void     mission_done(const char* what) {
+    if (of_mission == 0) {
+        return;
+    }
+    uint32_t seen = 0;
+    float    half = 0, tenth = 0;
+    for (int i = 0; i <= STEPS; i++) {
+        seen += steps[i];
+        if (half == 0 && seen * 2 >= of_mission) {
+            half = i * .5f + .25f;
+        }
+        if (tenth == 0 && seen * 10 >= of_mission * 9) {
+            tenth = i * .5f + .25f;
+        }
+    }
+    f_log("SPEED %s: %u pictures; %.1f a second in the middle one (%.1f ms), %.1f in the slowest tenth (%.1f ms), longest %.1f ms; most triangles %u, %u pictures lost some",
+          what, (unsigned)of_mission, 1000 / half, half, 1000 / tenth, tenth, worst_us / 1000.0f, (unsigned)most, (unsigned)lost_pictures);
+    memset(steps, 0, sizeof(steps));
+    of_mission = worst_us = most = lost_pictures = 0;
+}
+
+static void each_second(int64_t now, int64_t from, unsigned pictures, unsigned triangles, unsigned lost) {
+    static draw_stats_t was;
+    static int64_t      render_was;
+    draw_stats_t        s;
+    draw_get_stats(&s);
+    const float each = 1 / (1000.0f * pictures), all = (now - from) * each;
+    const float own = (s.own_us - was.own_us) * each, wait = (s.wait_us - was.wait_us) * each;
+    const float panel = (s.panel_us - was.panel_us) * each, render = (render_us - render_was) * each;
+    f_memory_t  m;
+    f_host_memory(&m);
+    f_log("fps %.1f | ms: game %.1f, triangles %.1f, bands %.1f and %.1f, wait %.1f, panel %.1f | %u triangles%s | PSRAM %u lowest %u, internal %u",
+          1000 / all, all - own - wait - panel - render, render, own, (s.other_us - was.other_us) * each, wait, panel,
+          triangles / pictures, lost ? ", SOME LOST" : "", m.psram / 1000, m.psram_lowest / 1000, m.internal / 1000);
+    was        = s;
+    render_was = render_us;
+}
+
+static void measure(void) {
+    static int64_t  before, from;
+    static unsigned pictures, triangles, lost;
+    const int64_t   now = f_host_us();
+    const bool      count = f_in_flight();
+    draw_stats_t    s;
+    draw_get_stats(&s);
+    if (before != 0 && count) {
+        const uint32_t us = (uint32_t)(now - before);
+        steps[us / 500 < STEPS ? us / 500 : STEPS]++;
+        of_mission++;
+        worst_us = us > worst_us ? us : worst_us;
+        most     = s.triangles + s.lost > most ? s.triangles + s.lost : most;
+        lost_pictures += s.lost != 0;
+    }
+    before = now;
+    pictures++, triangles += s.triangles, lost += s.lost;
+    if (from == 0) {
+        from = now, pictures = triangles = lost = 0;
+    } else if (now - from >= 1000000) {
+        each_second(now, from, pictures, triangles, lost);
+        from = now, pictures = triangles = lost = 0;
+    }
+}
+
+// ---- Views of each room, for a run that nobody plays ----
+// True when all rooms were seen
+static bool views(uint32_t ms) {
+    static const float turn[4][2] = {{0, 1}, {0.70711f, 0.70711f}, {1, 0}, {0.70711f, -0.70711f}};
+    const int          view = (int)(ms / view_ms), room = view / 4;
+    if (room >= Mloadheader.num_groups) {
+        return true;
+    }
+    OBJECT*      o = &Ships[WhoIAm].Object;
+    const float* c = (const float*)&Mloadheader.Group[room].center;
+    o->Pos.x = c[0], o->Pos.y = c[1], o->Pos.z = c[2];
+    o->Group = room;
+    o->Quat.x = o->Quat.z = 0;
+    o->Quat.y = turn[view % 4][0], o->Quat.w = turn[view % 4][1];
+    return false;
+}
+
+void run_frame(void) {
+    static int      frame, step = -1, level_was = -1;
+    static uint32_t start_ms, since_ms, there_ms;
+    static bool     looking, over, began;
+    const uint32_t  now = f_host_ms();
+    if (frame++ == 0) {
+        read_run();
+        start_ms = now;
+    }
+    if (over) {
+        return;
+    }
+    if (f_in_flight() && LevelNum != level_was && LevelNum >= 0) {
+        level_was = LevelNum;
+        since_ms  = now;
+        looking   = false;
+        f_memory_t m;
+        f_host_memory(&m);
+        f_log("MISSION %d %s: %d rooms, textures %u kB, PSRAM %u free, lowest %u, internal %u free, lowest %u", LevelNum,
+              ShortLevelNames[LevelNum], Mloadheader.num_groups, (unsigned)(tex_bytes / 1000), m.psram, m.psram_lowest, m.internal,
+              m.internal_lowest);
+    }
+    measure();
+    if (limit_s > 0 && now - start_ms > (uint32_t)limit_s * 1000) {
+        mission_done("at the time limit");
+        QuitRequested = over = true;
+        return;
+    }
+    bool go = mission_count > 0 && step < 0 && frame > 3;
+    if (step >= 0 && f_in_flight() && LevelNum == missions[step]) {
+        there_ms = now, began = true;
+    } else if (began && !fly && now - there_ms > 5000) {  // the last mission ends by itself when a view stands at its exit
+        mission_done("until the mission ended");
+        go = true;
+    }
+    if (step > 0 && !fly && LevelNum != missions[step] && frame % 8 == 0) {
+        f_tap_enter();
+    }
+    if (step >= 0 && !fly && f_in_flight() && LevelNum == missions[step]) {
+        GodModeOnceOnly = false;  // without the gift of all weapons, whose orbs would stand before the picture
+        GodMode         = true;
+        if (now - since_ms > (uint32_t)still_s * 1000) {
+            if (!looking) {
+                mission_done("at the start place");
+            }
+            looking = true;
+            go      = views(now - since_ms - still_s * 1000);
+            if (go) {
+                mission_done("in all rooms");
+            }
+        }
+    }
+    if (go) {
+        began = false;
+        if (step < 0) {
+            InitLevels("mission.dat");
+            find_missions();
+        }
+        if (++step >= mission_count) {
+            step = mission_count - 1;
+            over = true;
+            if (end) {
+                QuitRequested = true;
+            }
+            return;
+        }
+        f_log("RUN mission %d %s", missions[step], ShortLevelNames[missions[step]]);
+        level_was   = -1;
+        NewLevelNum = missions[step];
+        if (step > 0) {
+            LevelNum = -1;  // as after the exit of a mission; a new start on top of a running game leaves the old rooms
+        } else {
+            StartASinglePlayerGame(NULL);
+        }
+    }
+}

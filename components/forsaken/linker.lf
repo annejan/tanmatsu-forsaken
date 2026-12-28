@@ -1,0 +1,20 @@
+# The engine keeps about 4.5 MB in static arrays: they go to PSRAM. The app's own files (port/app, port/draw.c) stay in
+# internal RAM, because other tasks and interrupts use them. Needs CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y.
+# A name here is the name of a source file without its ending.
+
+[scheme:f_extram_bss]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:forsaken]
+archive: libforsaken.a
+entries:
+    if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (f_extram_bss)
+        draw (default)
+        render (default)
+        f_app (default)
+        f_input (default)
+        f_refresh (default)
+        f_screen (default)

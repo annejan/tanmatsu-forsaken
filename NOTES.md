@@ -1,6 +1,38 @@
 # Notes: Forsaken on the Tanmatsu
 
-State on 2026-12-28: a scout on the PC (`SCOUT.md`). No app for the badge yet.
+State on 2026-12-28: a scout on the PC (`SCOUT.md`) and a first build for the badge, which has not run on one.
+
+## The build for the badge
+
+- `tools/get_engine.sh`, `git submodule update --init`, `make build` (ESP-IDF 6.0.2, two compiler jobs). No sound yet.
+- The port kit is at commit 01adb95 of its branch `raster`. It is not on GitHub yet: after a rebase the submodule needs the new number.
+- The game's folder on the card is `/forsaken`, with `data` from `tools/mkdata.py`. The app makes `configs`, `pilots`, `savegame`, `scripts` and `logs`.
+- Without the game's files the app says what is missing, where it goes and where the game is on sale (`port/app/f_app.c`, files_there()).
+- `run.txt` in that folder starts missions by itself (`port/run.c`). The log is `forsaken-log.txt`: every second the pictures a second with the time of
+  the game, the triangles, the bands on each core, the wait and the panel; every 10 s the free memory and the panel's late refreshes.
+- The free memory is never asked by a walk through the heap: that made blue flashes in Descent 3.
+
+## The badge's files on the PC
+
+`KIT=port-kit ENGINE=work/engine OUT=<folder> host/port/build.sh` builds `components/forsaken/port` with `host/port/host.c` for the app. `PORT_SCRIPT` plays keys, a pad and a
+mouse, also taps shorter than a picture, and writes pictures. Tried in this way on 2026-12-28, with the pad alone and with keys alone:
+
+- from the title to flight, the menu in flight and back; also with a pilot's file from the run before;
+- a changed setting in the menus, and the same pilot's file after a second start;
+- save, end, start, load (pad only);
+- all rooms of the 32 missions with address checks: no address error; three places take the address of element -1 of a table and do not use it.
+
+## Missions that may have no reachable end
+
+An enemy that the engine lacks fires a trigger when it dies: `starship`, `munitions`, `biolab`, `ramqan`, `temple`, `shipn64`, `aztec64`, `blackhole`, `genstation`,
+`tuben64`. `defend2`, `powerdown` and `nuken64` only lack some enemies. All stay in the game; stand-ins come later.
+
+## Known warts
+
+- The box around the chosen line in the green menus stands half a line too high, at 800x480 as well.
+- A mission is chosen by its place in the list of those that are on the card, so a card with a few missions has other numbers.
+- "Death match" is in the menu and has no network behind it. Not tried.
+- Most walls with a few black dots go through the slower path for textures with holes (SCOUT.md, "Speed").
 
 ## How to run it on the PC
 
@@ -20,6 +52,9 @@ State on 2026-12-28: a scout on the PC (`SCOUT.md`). No app for the badge yet.
 - The light cells of a level are read from the `.mxv` file's buffer in play (`lights.c`, XLight1Group): keep that buffer. The `.mx` buffers can go after loading.
 - Some enemies use the models of the multiplayer bikers (`FindDuplicateModel`, `enemies.c`): leave out only the bikers that no enemy of the level wants.
 - `HOST_TOUR` puts the ship in each room, so the first pictures of a room also load its sounds.
+- Keys and the pad: `config.c`, PORT_KEYS and ConfigurePad(). Left stick slides and moves, right stick turns, up is nose up. R2 or A fires, L2 or B the second weapon, X turbo, Y mine,
+  the shoulders roll, the d-pad slides, a press on a stick takes the next weapon.
+- GodMode gives all weapons, whose orbs stand before the picture; `run.c` turns that gift off for its measurements.
 - Not compared: the course of a game with single precision against the original one.
 
 ## Lessons for the skill
@@ -35,3 +70,8 @@ State on 2026-12-28: a scout on the PC (`SCOUT.md`). No app for the badge yet.
 - A remaster can hold the original's files. All 63 levels of Forsaken Remastered (Nightdive, KEX engine) are read to their end by the 1998 loaders; what is new is enemy and pickup types without code, and those index tables out of range. Test each level with address checks. Source: SCOUT.md "Data". Badge: no. Belongs: choosing.md.
 - `free(&pointer)` in an engine's renderer is why only its debug build runs: the debug allocator reports it, a release build crashes. Source: `render_gl_shared.c`, FSReleaseRenderObject with `render_gl1.c`'s `delete_buffer` (5b24870). Badge: no. Belongs: symptoms.md.
 - newlib of ESP-IDF 6.0.2 lacks `u_int8_t` and its family, `GLOB_ABORTED`, `ftime`, `access` and `glob`, as seen with the bare toolchain; not tried with the IDF's own headers. Source: `tools/rvinc/badge_compat.h`, `host/badge_libc.c`. Badge: no. Belongs: scaffold.md.
+- Names of keys must be one to one. A pilot's file keeps keys by name; the port's SDL_GetKeyName() also named codes 65 to 90, so "w" came back as "W" and forward was dead at the second start only. Test every menu
+  and the flight with a pilot from the run before. Source: `components/forsaken/port/sdl12.c`, SDL_GetKeyName. Badge: no. Belongs: input.md.
+- A font scaled by a rounded-down `width / 512` has no size at 400 pixels: the menus were there without text. Look at every kind of menu at the badge's size. Source: `patches/engine.patch`, `2dtextures.c`. Badge: no. Belongs: display.md.
+- A list of triangles copied from a sibling can be too short: 2600 were enough for Descent 3, a view here gives up to 9200. Count what is lost and print it. Source: `components/forsaken/port/draw.c`, `run.c`. Badge: no. Belongs: display.md.
+- AddressSanitizer stops at its first error by default. With `halt_on_error=0` and `-fsanitize=undefined` beside it, the write to ship 255 came out. Source: `host/port/build.sh`, `patches/engine.patch` (`primary.c`). Badge: no. Belongs: scaffold.md.

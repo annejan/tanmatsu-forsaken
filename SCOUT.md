@@ -1,5 +1,8 @@
 # Scout, 2026-12-28: Forsaken on the Tanmatsu
 
+*Updated the same day after the first build for the badge. What was planned and is now made has new numbers; the speed is still the
+simulator's, because that build has not run on a badge.*
+
 **Verdict: go, with two conditions.** Every mission level fits in memory after cuts that are made and tested on the PC, and the
 engine reads the level, model and texture data of Forsaken Remastered (GOG, 1.4.1) through a small converter. The
 speed is an estimate from a simulator: about 25 to 40 pictures a second at 400x240 in most places, 13 to 30 in the
@@ -12,7 +15,7 @@ The conditions:
 2. **Ten of the 32 missions use enemies that this engine does not have**, and those enemies fire a trigger when they die.
    These missions open and can be flown through, but may be impossible to finish until the enemies are made or replaced.
 
-Nothing ran on a badge. Nobody played the game by hand. "Measured" below means a run on the PC (32 bits), or the badge's
+A first build for the badge exists (NOTES.md). Nothing ran on a badge. Nobody played the game by hand. "Measured" below means a run on the PC (32 bits), or the badge's
 compiler with a simulator of its processor. "Read" means from source or data files. "Guess" is a guess.
 MB is 10^6 bytes, a picture is a frame.
 
@@ -32,25 +35,28 @@ MB is 10^6 bytes, a picture is a frame.
 
 Need, in MB. The heap is measured with the badge's rounding of blocks; textures are in it, sound is not.
 
-| Item | As it came | Now, with the cuts made | After the cuts still planned |
-|---|---|---|---|
-| Static tables (.bss, without this test's own buffers) | 368.9 (measured) | 11.2 (measured) | 6 (guess) |
-| Initialised data (.data), almost all zeros | 2.8 (measured) | 2.4 (measured) | 0.3 (guess) |
-| Heap in play, level 1 `vol2` | 21.0 (measured) | 6.1 (measured) | same |
-| Heap in play, largest level `biolab` | 29.3 (measured) | 12.9, at most 14.0 while loading (measured) | same |
-| Sound of one level, as on the disc | 0.7 to 4.2 in five levels (measured) | same | 1 to 2 with a limit (guess) |
-| Two pictures 400x240, list of triangles | | 0.9 (read, from Descent 3) | same |
-| **Sum, level 1** | | **21.8** | **14.5** |
-| **Sum, `biolab`, while loading** | | **29.9** | **22.6** |
+| Item | As it came | Now |
+|---|---|---|
+| Static tables, with start values or without, in PSRAM | 371.7 (measured) | 5.0 (measured, the badge build's `.ext_ram.bss`) |
+| Heap in play, level 1 `vol2` | 21.0 (measured) | 7.7 (measured) |
+| Heap in play, largest level `biolab` | 29.3 (measured) | 15.1 (measured) |
+| More while a level loads | | 1.1 (measured) |
+| Two lists of triangles, 9500 each | | 2.7 (measured) |
+| Pictures (three) and the game's stack | | 0.8 (read) |
+| Sound of one level | | none yet; 1 to 2 with a limit (guess) |
+| **Sum, level 1, while loading** | | **17.3** |
+| **Sum, `biolab`, while loading** | | **24.7** |
 
-Have: 28.4 MB of PSRAM free when an app starts, 27.1 MB when the engine is a plugin in PSRAM (measured on the badge by other ports; read in
-the skill). With 2 MB kept free, 25 to 26 MB.
+The heap holds the textures: 2.8 to 3.7 MB a level, at 16 bits, up to 256 x 256, with smaller copies. Measured on the PC (32 bits) with the
+badge's own files, in one walk through all 32 missions; the badge's heap may round blocks in another way.
 
-- Level 1 fits now. All 32 missions fit after the planned cuts. Heap of the missions: 5.7 to 12.9 MB, median 7.5 (measured).
-- The planned cuts: a union or pointers for the two tables of models (5.1 MB now, each index uses one of them), the copies
-  of pickups and mines for multiplayer (1.5 MB), menus with lists of their own length instead of a fixed one (2.2 MB of .data).
-- Code can stay in flash: 0.8 MB of code is far below the 3.2 MB limit of an app image, so **no plugin is needed**, if .data
-  is packed or moved to .bss (it lands in internal RAM and in the image otherwise).
+Have: 28.4 MB of PSRAM free when an app starts (measured on the badge by other ports; read in the skill). So 3.7 MB stay free in the
+worst mission, for sound, the badge's own parts and the holes between blocks. Shorter lists give back 1 MB.
+
+- The cuts are made: one table in place of two for models, the copies of pickups and mines for multiplayer, menus with lists of their own
+  length. All 32 missions ran after them with address checks, without an error.
+- Code stays in flash: the app image is 1.84 MB of the 3.2 MB that an app may have (measured), so no plugin is needed. The start values of
+  the engine's tables are in flash and are copied to PSRAM at the start.
 - The heap was 125 MB after 32 levels in a row. The engine never freed its copy of the vertices; fixed, and the heap no longer grows.
 
 ## Drawing
@@ -75,8 +81,9 @@ texture: light is worked out on the vertices by the processor.
 **Which renderer: Descent 3's rasteriser (`d3_raster.cpp`) behind the engine's own `render.h`.** The game goes through about 50
 functions there, so an OpenAL-like cut is easy and an OpenGL layer (Quake 3's, Glest's) would only add work between. Descent 3's file knows
 nothing of its engine, takes textured triangles with vertex colours and portal windows, draws in bands on two cores, and uses the
-vector instructions. It was tried here: `host/d3ras.cpp` compiles it from its own checkout, and the pictures are right. To add: blending by
-addition, and textures of 256 x 256 (it takes 128 x 256 at most; the test halved the larger ones, which looks coarser).
+vector instructions. It was tried here: `host/d3ras.cpp` compiles it from its own checkout, and the pictures are right. Since then it is
+`tpk_raster` in the port kit, under MIT, with blending by addition and textures of 256 x 256. Its pictures are the same as before, byte for
+byte, and its price in the simulator is 0.4% higher.
 
 ## Speed
 
@@ -104,6 +111,7 @@ Each row is 321 pictures. The first two columns are from the simulator. The last
 - My own simple renderer, with no tuning, gave 33 ms of drawing in the median of 20 missions. So the estimate does not hang on one file.
 - Not in the figures: the panel's scaling, sound (a few ms together, a guess), and more enemies in one place than a tour meets.
   800x480 has four times the pixels: about 8 to 10 pictures a second, a guess from the share of drawing. Not worth it.
+- A list needs room for more triangles than Descent 3's 2600: a view through a whole mission gives up to 9200 (measured, `fishy`); start places give 170 to 1640.
 - The prices were fitted on another game. An error of 20% either way is normal; with 300 cycles a line instead of 187 the last column falls by 6 to 18%.
 
 ## Data: Forsaken Remastered from GOG
@@ -152,11 +160,10 @@ Menus work with arrows, Enter and Escape alone (measured for the start of a miss
 
 ## Order of work
 
-1. **First playable step**: level 1 (`vol2`) starts by itself, Descent 3's rasteriser on both cores at 400x240, keyboard, no sound, no menus, pictures a second in the log.
-   All parts exist; to make: the app around them, the split over two cores, blending by addition, .data out of internal RAM, single precision.
-2. USB pad and mouse with Descent 3's layout; the title and the menus.
+1. **First playable step**: level 1 (`vol2`) starts by itself at 400x240, both cores draw, no sound, pictures a second in the log. Built, not run on a badge.
+2. USB pad and mouse with Descent 3's layout; the title and the menus. Built with it, tried on the PC with scripts.
 3. Sound: mixer, a limit on what is held in memory. Then music from the Ogg files (new code).
-4. The rest of the memory cuts, then all missions.
+4. Play tests of all missions.
 5. The enemies and pickups of the N64 levels: first stand-ins, then their own behaviour.
 6. Save files without pointers (issue #333), a play test by a person, the README with the way to GOG and the converter.
 
@@ -166,7 +173,8 @@ The converter needs Python on a PC today. For a release it should run in the bro
 
 Repaired in `patches/engine.patch`: vertex copies never freed (3.4 MB a level, issue #123); enemies and pickups of unknown types read past their
 tables; more than 16 links at a node; texture animation outside its points (`biolab`, `temple`); water without a surface wrote into a block of size zero;
-null nodes in `stableizers`; the end of the campaign drew from freed models. Address checks then found nothing
+null nodes in `stableizers`; a write behind the table of ships before the first game (`primary.c`, ship 255);
+the reader of a pilot's file wrote one byte behind its words; the end of the campaign drew from freed models. Address checks then found nothing
 in a tour of every room of 62 levels before the last memory cuts, and after them in a tour of the 32 missions, the campaign walk, a fight in three levels and a flight without protection of 4000 pictures.
 
 Still there: `render_gl_shared.c` frees the address of a pointer in the OpenGL 1 build (`free(&...)`), which debug builds only report. That is
@@ -179,13 +187,15 @@ the most seen is 869 for moving things. Unaligned reads happen while loading (1.
 
 - Facts: the original is by Probe Entertainment for Acclaim (1998). The project says that it got the source on 22 August 2007 and that it is "considered Abandonware". No
   release under a free licence by its owners was found. The original code is commit 9fa7de8 of the project.
-- The community's parts (the ForsakenX project; Daniel Aquino and Pim Goossens are named in the headers) are under the GPL, version 2 or later in the files that say so; some Lua files
-  are BSD-3. The project's `LICENSE` says that only its own parts are surely GPL.
-- Descent 3's rasteriser is GPL-3.0-or-later by the badge owner. GPL-2-only files would clash with it; the owner can give it another licence.
+- **GPL-2-only: all 78 engine files that the app compiles** (`host/sources.txt`). None has a licence of its own; the project's `LICENSE` is the text of version 2,
+  and no "or later" is said for them. Files that say "version 2 or later" are only `net_tracker.*` and `net_enet.c`, which are not compiled
+  (`net.h` is included and says the same).
+- That clashes with GPL-3 files in one app. Three are left, all by the badge owner alone, copied from Descent 3: `port/app/f_app.c`, `f_input.c` and `f_refresh.c`. Before a
+  release the owner has to put them under MIT or GPL-2.0-or-later, or they are written again. `tools/data_image_cc.py` only runs at build time.
 - Game data stays out of the app and of this repository. The README will send people to GOG.
 
-## Open questions for the owner
+## Decided
 
-1. Missions with N64 enemies: is a first version with 22 missions right, or all 32 with stand-in enemies?
-2. Do you want 400x240 smooth (the plan), or a sharper picture at about 10 a second as a choice in the menu?
-3. May the rasteriser of Descent 3 go to the port kit under MIT, so that this game and later ones share one file?
+1. All 32 missions stay in; the ten that may have no reachable end are marked in NOTES.md. Stand-in enemies are a later step.
+2. 400x240. No sharper mode now.
+3. The rasteriser is in the port kit under MIT; Forsaken is its first user.

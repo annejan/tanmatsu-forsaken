@@ -1,3 +1,8 @@
 /work/
 /build/
+/managed_components/
+sdkconfig_*
+/badgelink/
+/dist/
+.IDF_PATH
 *.o

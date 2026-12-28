@@ -1,3 +1,16 @@
+diff --git a/2dtextures.c b/2dtextures.c
+index 7b2876f..f46a076 100755
+--- a/2dtextures.c
++++ b/2dtextures.c
+@@ -372,6 +372,8 @@ bool Load_All_Off_Files( OFF_FILES * FileInfo )
+ 	//
+ 	VduScaleX = (float)floor((double)((float)render_info.window_size.cx / 512.0F));
+ 	VduScaleY = (float)floor((double)((float)render_info.window_size.cy / 384.0F));
++	if ( VduScaleX < 1.0F ) VduScaleX = 1.0F;	// below 512 x 384 the text of the menus had no size at all
++	if ( VduScaleY < 1.0F ) VduScaleY = 1.0F;
+ 
+ 	last_tpage = 0;
+ 
 diff --git a/aispline.c b/aispline.c
 index 21a125c..673178f 100755
 --- a/aispline.c
@@ -19,6 +32,49 @@ index 21a125c..673178f 100755
  			Tstep = ( WantedDistance / DistanceVector2Vector( &Node2->Pos , &Node3->Pos ) ) * 0.1F;
  
  			if( Node3 && (Node3->Flags&NODE_TERMINATE) )
+diff --git a/bgobjects.c b/bgobjects.c
+index b388e17..f0f0783 100755
+--- a/bgobjects.c
++++ b/bgobjects.c
+@@ -63,7 +63,7 @@ extern	ENEMY			Enemies[ MAXENEMIES ];
+ extern	ENEMY		*	EnemyGroups[ MAXGROUPS ];
+ extern	ENEMY_TYPES		EnemyTypes[ MAX_ENEMY_TYPES ];
+ extern	PICKUP	*		PickupGroups[ MAXGROUPS ];
+-extern	MXLOADHEADER	ModelHeaders[MAXMODELHEADERS];
++extern MXLOADHEADER *ModelHeaders[ MAXMODELHEADERS ];
+ extern	ENEMY	*		FirstEnemyUsed;
+ extern	int16_t			PickupsGot[ MAXPICKUPTYPES ];
+ extern	int16_t			BikeModels[ MAXBIKETYPES ];
+@@ -2237,7 +2237,7 @@ void ExplodeChildren( COMP_OBJ * Children, int16_t NumChildren )
+ 			if( Children->ModelIndex != (u_int16_t) -1 )
+ 			{
+ 				ApplyMatrix( &Models[ Children->ModelIndex ].Mat,
+-							 &ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ].Center, &Pos );
++							 &(*ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ]).Center, &Pos );
+ 				Pos.x += Models[ Children->ModelIndex ].Pos.x;
+ 				Pos.y += Models[ Children->ModelIndex ].Pos.y;
+ 				Pos.z += Models[ Children->ModelIndex ].Pos.z;
+@@ -2254,16 +2254,16 @@ void ExplodeChildren( COMP_OBJ * Children, int16_t NumChildren )
+ 					}
+ 				}
+ 
+-				XNum = (int16_t) ( ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ].Sizes.x / STEPSIZE );
+-				YNum = (int16_t) ( ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ].Sizes.y / STEPSIZE );
+-				ZNum = (int16_t) ( ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ].Sizes.z / STEPSIZE );
++				XNum = (int16_t) ( (*ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ]).Sizes.x / STEPSIZE );
++				YNum = (int16_t) ( (*ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ]).Sizes.y / STEPSIZE );
++				ZNum = (int16_t) ( (*ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ]).Sizes.z / STEPSIZE );
+ 				if( !XNum ) XNum = 1;
+ 				if( !YNum ) YNum = 1;
+ 				if( !ZNum ) ZNum = 1;
+ 
+ 				Chance = (int16_t) ( 5.0F + ( ( XNum * YNum * ZNum ) * 0.1F ) );
+ 
+-				Radius = VectorLength( &ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ].Sizes ) + ( BLOCKSIZE * 0.5F );
++				Radius = VectorLength( &(*ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ]).Sizes ) + ( BLOCKSIZE * 0.5F );
+ 				MissileShockWave( &Pos, Radius, WhoIAm, 20.0F, Models[ Children->ModelIndex ].Group, 0 );
+ 
+ 				PlayPannedSfx( SFX_BangBang, Group, &Pos, 0.0F );
 diff --git a/bsp.c b/bsp.c
 index 93f576d..c14a01a 100755
 --- a/bsp.c
@@ -33,10 +89,424 @@ index 93f576d..c14a01a 100755
  	free( OrgBuffer );
  
  #endif
+diff --git a/compobjects.c b/compobjects.c
+index c33c105..5646f84 100755
+--- a/compobjects.c
++++ b/compobjects.c
+@@ -58,8 +58,8 @@ extern	u_int16_t			IsGroupVisible[MAXGROUPS];
+ extern	MODELNAME		ModelNames[MAXMODELHEADERS];
+ extern	TRIGGERMOD	*	TrigMods;
+ extern	int				NumOfTrigMods;
+-extern	MXLOADHEADER	ModelHeaders[MAXMODELHEADERS];
+-extern	MXALOADHEADER	MxaModelHeaders[MAXMODELHEADERS];
++extern MXLOADHEADER *ModelHeaders[ MAXMODELHEADERS ];
++extern MXALOADHEADER *MxaModelHeaders[ MAXMODELHEADERS ];
+ extern	LINE			Lines[ MAXLINES ];
+ extern	MLOADHEADER		Mloadheader;
+ 
+@@ -389,8 +389,8 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
+ 
+ 				if( ModNames[ Models[ ModelIndex ].ModelNum ].DoIMorph )
+ 				{
+-					if( MxaModelHeaders[ Models[ ModelIndex ].ModelNum ].NumSpotFX &&
+-						MxaModelHeaders[ Models[ ModelIndex ].ModelNum ].SpotFX )
++					if( (*MxaModelHeaders[ Models[ ModelIndex ].ModelNum ]).NumSpotFX &&
++						(*MxaModelHeaders[ Models[ ModelIndex ].ModelNum ]).SpotFX )
+ 					{
+ 						Models[ ModelIndex ].Func = MODFUNC_ProcessSpotFX;
+ 						SetupModelSpotFX( ModelIndex );
+@@ -398,8 +398,8 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
+ 				}
+ 				else
+ 				{
+-					if( ModelHeaders[ Models[ ModelIndex ].ModelNum ].NumSpotFX &&
+-						ModelHeaders[ Models[ ModelIndex ].ModelNum ].SpotFX )
++					if( (*ModelHeaders[ Models[ ModelIndex ].ModelNum ]).NumSpotFX &&
++						(*ModelHeaders[ Models[ ModelIndex ].ModelNum ]).SpotFX )
+ 					{
+ 						Models[ ModelIndex ].Func = MODFUNC_ProcessSpotFX;
+ 						SetupModelSpotFX( ModelIndex );
+@@ -1065,7 +1065,7 @@ void UpdateCompObjChildren( COMP_OBJ * Children, int16_t NumChildren, MATRIX * P
+ 													if( Children->ModelIndex != (u_int16_t) -1 )
+ 													{
+ 														ApplyMatrix( &Models[ Children->ModelIndex ].Mat,
+-															         &ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ].Center, &TempPos );
++															         &(*ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ]).Center, &TempPos );
+ 														TempPos.x += Models[ Children->ModelIndex ].Pos.x;
+ 														TempPos.y += Models[ Children->ModelIndex ].Pos.y;
+ 														TempPos.z += Models[ Children->ModelIndex ].Pos.z;
+@@ -1635,12 +1635,12 @@ void GetCompObjBoundingBoxChildren( COMP_OBJ * Children, int16_t NumChildren, MA
+ 			{
+ 				if( ModNames[ Models[ Children->ModelIndex ].ModelNum ].DoIMorph )
+ 				{
+-					GetMXABoundingBox( &MxaModelHeaders[ Models[ Children->ModelIndex ].ModelNum ],
++					GetMXABoundingBox( &(*MxaModelHeaders[ Models[ Children->ModelIndex ].ModelNum ]),
+ 										&DisplayMatrix, &NewPos, TopLeft, BottomRight );
+ 				}
+ 				else
+ 				{
+-					GetMXBoundingBox( &ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ],
++					GetMXBoundingBox( &(*ModelHeaders[ Models[ Children->ModelIndex ].ModelNum ]),
+ 										&DisplayMatrix, &NewPos, TopLeft, BottomRight );
+ 				}
+ 			}
+diff --git a/config.c b/config.c
+index 388b30d..696d988 100755
+--- a/config.c
++++ b/config.c
+@@ -34,6 +34,48 @@ typedef struct {
+ 
+ extern char *JoystickPOVDirections[];
+ 
++#ifdef FORSAKEN_PORT
++// For a keyboard without a number pad, as in Descent: the left hand moves, the arrows turn. The left space bar comes as
++// LCTRL and the right one as LALT (port/sdl12.c).
++#define PORT_KEYS \
++	{ 1,	{ SDLK_DOWN	} }, \
++	{ 1,	{ SDLK_UP	} }, \
++	{ 1,	{ SDLK_LEFT	} }, \
++	{ 1,	{ SDLK_RIGHT	} }, \
++	{ 1,	{ SDLK_q		} }, \
++	{ 1,	{ SDLK_e		} }, \
++	{ 1,	{ SDLK_a } }, \
++	{ 1,	{ SDLK_d } }, \
++	{ 1,	{ SDLK_c } }, \
++	{ 1,	{ SDLK_x } }, \
++	{ 1,	{ SDLK_w	} }, \
++	{ 1,	{ SDLK_s	} }, \
++	{ 0, {}  }, \
++	{ 0, {}  }, \
++	{ 1,	{ SDLK_LSHIFT	} }, \
++	{ 0, {}  }, \
++	{ 0, {}  }, \
++	{ 3,	{ LEFT_MOUSE, SDLK_LCTRL, SDLK_RCTRL } }, \
++	{ 3,	{ RIGHT_MOUSE, SDLK_SPACE, SDLK_LALT } }, \
++	{ 2,	{ SDLK_f, MIDDLE_MOUSE } }, \
++	{ 2,	{ SDLK_COMMA, UP_MOUSE } }, \
++	{ 0, {}  }, \
++	{ 2,	{ SDLK_PERIOD, DOWN_MOUSE } }, \
++	{ 0, {}  }, \
++	{ 1,	{ SDLK_r } }, \
++	{ 1,	{ SDLK_h } }, \
++	{ \
++	{ 1, { SDLK_1 } }, { 1, { SDLK_2 } }, { 1, { SDLK_3 } }, \
++	{ 1, { SDLK_4 } }, { 1, { SDLK_5 } }, { 1, { SDLK_6 } }, \
++	}, \
++	{ \
++	{ 1, { SDLK_7 } }, { 1, { SDLK_8 } }, { 0, {} }, \
++	{ 1, { SDLK_9 } }, { 1, { SDLK_0 } }, { 1, { SDLK_MINUS } }, { 1, { SDLK_EQUALS } }, \
++	{ 1, { SDLK_y } }, { 1, { SDLK_u } }, { 1, { SDLK_i } }, { 0, {} }, \
++	}, \
++
++#endif
++
+ USERCONFIG default_config = {
+ 	"Player",						// player name
+ 	0,								// bike (0=Lokasenna)
+@@ -44,6 +86,9 @@ USERCONFIG default_config = {
+ 	0,								// roll control...
+ 	0.05F,							// autolevel rate
+ //	{ num_keys, { key list [ num_keys ] } },
++#ifdef FORSAKEN_PORT
++	PORT_KEYS
++#else
+ 	{ 2,	{ SDLK_DOWN	} },					// pitch forward
+ 	{ 2,	{ SDLK_UP	} },					// pitch backward
+ 	{ 2,	{ SDLK_LEFT	} },					// yaw left
+@@ -91,6 +136,7 @@ USERCONFIG default_config = {
+ 		{ 1, { SDLK_i } },						// select secondary #10
+ 		{ 0, {}  },									// select secondary #11 (spider mine -- not used)
+ 	},
++#endif
+ 	{ 0, {}  },										// drop primary
+ 	{ 0, {}  },										// drop secondary
+ 	{ 0, {}  },										// drop shield
+@@ -162,6 +208,9 @@ USERCONFIG my_controls = {
+ 	0,								// roll control...
+ 	0.05F,							// autolevel rate
+ //	{ num_keys, { key list [ num_keys ] } },
++#ifdef FORSAKEN_PORT
++	PORT_KEYS
++#else
+ 	{ 2,	{ SDLK_UP	} },	// pitch forward
+ 	{ 2,	{ SDLK_DOWN	} },	// pitch backward
+ 	{ 2,	{ SDLK_LEFT	} },	// yaw left
+@@ -209,6 +258,7 @@ USERCONFIG my_controls = {
+ 		{ 1, { SDLK_i } },						// select secondary #10
+ 		{ 0, {}  },									// select secondary #11 (spider mine -- not used)
+ 	},
++#endif
+ 	{ 0, {}  },										// drop primary
+ 	{ 0, {}  },										// drop secondary
+ 	{ 0, {}  },										// drop shield
+@@ -365,7 +415,7 @@ read_keydef( FILE *f, USERKEY *k, char *last_token )
+ 		save_key.key[ j ] = k->key[ j ]; // save old definition in case of failure
+ 		k->key[ j ] = 0; // clear any existing key definitions
+ 	}
+-	while ( ptr && sscanf( ptr, " %80s", last_token ) == 1 )
++	while ( ptr && sscanf( ptr, " %79s", last_token ) == 1 )
+ 	{
+ 		int i;
+ 		for ( i = 0; i < KEY_MAP_LAST; i++ )
+@@ -650,13 +700,13 @@ read_general_macro( FILE *f, char *config_macro, char *last_token, TEXT *macro )
+ 	char tempstr[ MAXTEXTMSG ];
+ 	static char fmt[80];
+ 
+-	sprintf( fmt, " %%%d[^\n]", MAXTEXTMSG );
++	sprintf( fmt, " %%%d[^\n]", MAXTEXTMSG - 1 );
+ 	
+ 	fscanf( f, fmt, tempstr );
+    	strncpy( config_macro, tempstr, MAXTEXTMSG );
+ 	strncpy( macro->text, tempstr, MAXTEXTMSG );
+ 
+-	fscanf( f, " %80s", last_token );
++	fscanf( f, " %79s", last_token );
+ 
+ 	return 1;
+ }
+@@ -708,7 +758,7 @@ read_mouse_sensitivity( FILE *f, USERCONFIG *u, char *last_token )
+ 		num_read = 0;
+ 		break;
+ 	}
+-	fscanf( f, " %80s", last_token );
++	fscanf( f, " %79s", last_token );
+ 
+ 	return num_read;
+ }
+@@ -719,8 +769,8 @@ read_name( FILE *f, USERCONFIG *u, char *last_token )
+ 	char namebuf[80];
+ 	int ok;
+ 
+-	ok = fscanf( f, " %80s", namebuf );
+-	fscanf( f, " %80s", last_token );
++	ok = fscanf( f, " %79s", namebuf );
++	fscanf( f, " %79s", last_token );
+ 	if ( ok == 1 )
+ 	{
+ 		strncpy( u->name, namebuf, MAX_PLAYER_NAME_LENGTH );
+@@ -736,7 +786,7 @@ read_invert_pitch( FILE *f, USERCONFIG *u, char *last_token )
+ {
+ 	if ( fscanf( f, " %d", &u->invert_pitch ) == 1 )
+ 	{
+-		fscanf( f, " %80s", last_token );
++		fscanf( f, " %79s", last_token );
+ 		return 1;
+ 	}
+ 	else
+@@ -748,7 +798,7 @@ read_invert_turn( FILE *f, USERCONFIG *u, char *last_token )
+ {
+ 	if ( fscanf( f, " %d", &u->invert_turn ) == 1 )
+ 	{
+-		fscanf( f, " %80s", last_token );
++		fscanf( f, " %79s", last_token );
+ 		return 1;
+ 	}
+ 	else
+@@ -760,7 +810,7 @@ read_bike( FILE *f, USERCONFIG *u, char *last_token )
+ {
+ 	if ( fscanf( f, " %hd", &u->bike ) == 1 )
+ 	{
+-		fscanf( f, " %80s", last_token );
++		fscanf( f, " %79s", last_token );
+ 		return 1;
+ 	}
+ 	else
+@@ -774,7 +824,7 @@ read_bikecomp( FILE *f, USERCONFIG *u, char *last_token )
+ 	{
+ 		if( u->bikecomp > ( BikeComputerList.items - 1 ) )
+ 			u->bikecomp = 0;
+-		fscanf( f, " %80s", last_token );
++		fscanf( f, " %79s", last_token );
+ 		return 1;
+ 	}
+ 	else
+@@ -786,7 +836,7 @@ read_autolevel( FILE *f, USERCONFIG *u, char *last_token )
+ {
+ 	if ( fscanf( f, " %f", &u->autolevel_rate ) == 1 )
+ 	{
+-		fscanf( f, " %80s", last_token );
++		fscanf( f, " %79s", last_token );
+ 		return 1;
+ 	}
+ 	else
+@@ -817,7 +867,7 @@ read_preferred_primary( FILE *f, USERCONFIG *u, char *last_token )
+ 			}
+ 		}
+ 	}
+-	fscanf( f, " %80s", last_token );
++	fscanf( f, " %79s", last_token );
+ 	return 1;
+ }
+ 
+@@ -846,7 +896,7 @@ read_preferred_secondary( FILE *f, USERCONFIG *u, char *last_token )
+ 			}
+ 		}
+ 	}
+-	fscanf( f, " %80s", last_token );
++	fscanf( f, " %79s", last_token );
+ 	return 1;
+ }
+ 
+@@ -1004,7 +1054,7 @@ read_joystick_info( FILE *f, USERCONFIG *u, char *last_token )
+ 		return 0;
+ 	tempstr[strlen(tempstr) - 1] = '\0';
+ 
+-	if (fscanf( f, " %80s", last_token ) != 1)
++	if (fscanf( f, " %79s", last_token ) != 1)
+ 		return 0;
+ 
+ 	// look for matching, joystick. If found, assign actions & set assigned to true
+@@ -1052,7 +1102,7 @@ read_joystick_info( FILE *f, USERCONFIG *u, char *last_token )
+ 					joy->NumButtons = i + 1;
+ 			}
+ 		}
+-		if (fscanf( f, " %80s", last_token ) != 1)
++		if (fscanf( f, " %79s", last_token ) != 1)
+ 			return 0;
+ 	}
+ 
+@@ -1069,7 +1119,7 @@ read_joystick_info( FILE *f, USERCONFIG *u, char *last_token )
+ 					joy->NumPOVs = i + 1;
+ 			}
+ 		}
+-		if (fscanf( f, " %80s", last_token ) != 1)
++		if (fscanf( f, " %79s", last_token ) != 1)
+ 			return 0;
+ 	}
+ 
+@@ -1099,35 +1149,35 @@ read_joystick_info( FILE *f, USERCONFIG *u, char *last_token )
+ 		}
+ 		if ( fscanf( f, " %d", &num ) != 1 )
+ 		{
+-			fscanf( f, " %80s", last_token );
++			fscanf( f, " %79s", last_token );
+ 			continue;
+ 		}
+ 		joy->Axis[axis].inverted = num;
+ 		if ( fscanf( f, " %d", &num ) != 1 )
+ 		{
+-			fscanf( f, " %80s", last_token );
++			fscanf( f, " %79s", last_token );
+ 			continue;
+ 		}
+ 		joy->Axis[axis].deadzone = num;
+ 		if ( fscanf( f, " %d", &num ) != 1 )
+ 		{
+-			fscanf( f, " %80s", last_token );
++			fscanf( f, " %79s", last_token );
+ 			continue;
+ 		}
+ 		joy->Axis[ axis ].sensitivity = ( num < 100 ) ?
+ 			1.0F / ( 100 - num ) : 1.0F;
+ 		if ( fscanf( f, " %d", &num ) != 1 )
+ 		{
+-			fscanf( f, " %80s", last_token );
++			fscanf( f, " %79s", last_token );
+ 			continue;
+ 		}
+ 		joy->Axis[ axis ].fine = num;
+ 		if ( fscanf( f, " %d", &num ) != 1 )
+ 		{
+-			fscanf( f, " %80s", last_token );
++			fscanf( f, " %79s", last_token );
+ 			continue;
+ 		}
+-		fscanf( f, " %80s", last_token );
++		fscanf( f, " %79s", last_token );
+ 		joy->Axis[axis].action = num;
+ 	}
+ 
+@@ -1197,6 +1247,43 @@ int AddButton( int joystick, int button, USERKEY *k )
+ }
+ 
+ 
++#ifdef FORSAKEN_PORT
++#include "f_host.h"
++#include "f_pad.h"
++
++// left stick: slide and move, right stick: turn; both hands keep their triggers
++static void ConfigurePad( int j, USERCONFIG *u )
++{
++	static const int action[ 4 ] = { SHIPACTION_SlideLeft, SHIPACTION_MoveForward, SHIPACTION_RotateLeft, SHIPACTION_RotateUp };
++	int k;
++
++	for ( k = AXIS_Start; k <= AXIS_End; k++ )
++	{
++		JoystickInfo[ j ].Axis[ k ].action = k < 4 ? action[ k ] : SHIPACTION_Nothing;
++		JoystickInfo[ j ].Axis[ k ].sensitivity = 0.0125F;	// full speed at four fifths of the way
++		JoystickInfo[ j ].Axis[ k ].deadzone = 15;
++		JoystickInfo[ j ].Axis[ k ].inverted = false;
++		JoystickInfo[ j ].Axis[ k ].fine = true;
++	}
++	AddButton( j, F_PAD_R2, &u->fire_primary );
++	AddButton( j, F_PAD_A, &u->fire_primary );
++	AddButton( j, F_PAD_L2, &u->fire_secondary );
++	AddButton( j, F_PAD_B, &u->fire_secondary );
++	AddButton( j, F_PAD_X, &u->turbo );
++	AddButton( j, F_PAD_Y, &u->fire_mine );
++	AddButton( j, F_PAD_L1, &u->roll_left );
++	AddButton( j, F_PAD_R1, &u->roll_right );
++	AddButton( j, F_PAD_UP, &u->move_up );
++	AddButton( j, F_PAD_DOWN, &u->move_down );
++	AddButton( j, F_PAD_LEFT, &u->move_left );
++	AddButton( j, F_PAD_RIGHT, &u->move_right );
++	AddButton( j, F_PAD_L3, &u->select_next_primary );
++	AddButton( j, F_PAD_R3, &u->select_next_secondary );
++	AddButton( j, F_PAD_SELECT, &u->full_rear_view );
++	JoystickInfo[ j ].assigned = true;
++}
++#endif
++
+ void DefaultJoystickSettings( USERCONFIG *u )
+ {
+ 	int j, k;
+@@ -1221,6 +1308,13 @@ void DefaultJoystickSettings( USERCONFIG *u )
+ 					JoystickInfo[ j ].Name );
+ 				ConfigureSpaceorbAxis( j );
+ 			}
++#ifdef FORSAKEN_PORT
++			else if ( !strcasecmp( JoystickInfo[ j ].Name, PAD_NAME ) )
++			{
++				ConfigurePad( j, u );
++				continue;
++			}
++#endif
+ 			else
+ 			{
+ 				DebugPrintf( "DefaultJoystickSettings: player '%s' joystick #%d='%s' configuring normally\n",
+@@ -1399,7 +1493,7 @@ read_config( USERCONFIG *u, char *cfg_name )
+ 
+ 
+ 	// get a 80 character wide string from file
+-	if ( fscanf( f, " %80s", token ) == 1 )
++	if ( fscanf( f, " %79s", token ) == 1 )
+ 	{
+ 		do
+ 		{
+@@ -1418,7 +1512,7 @@ read_config( USERCONFIG *u, char *cfg_name )
+ 			else
+ 
+ 				// get the next token
+-				fscanf( f, " %80s", token );
++				fscanf( f, " %79s", token );
+ 
+ 		// while were not at the end of the file
+ 		} while ( !feof( f ) );
 diff --git a/enemies.c b/enemies.c
-index c6386bf..de17b0b 100755
+index c6386bf..c44e792 100755
 --- a/enemies.c
 +++ b/enemies.c
+@@ -68,8 +68,8 @@ extern	SHIPCONTROL control;
+ extern	int16_t	NextNewModel;
+ extern	MODELNAME		ModelNames[MAXMODELHEADERS];
+ extern	bool			IsHost;
+-extern	MXALOADHEADER	MxaModelHeaders[ MAXMXAMODELHEADERS ];
+-extern	MXLOADHEADER	ModelHeaders[MAXMODELHEADERS];
++extern MXALOADHEADER *MxaModelHeaders[ MAXMODELHEADERS ];
++extern MXLOADHEADER *ModelHeaders[ MAXMODELHEADERS ];
+ extern	AIMDATA AimData;
+ extern	BYTE	ChangeLevel_MyGameStatus;
+ extern	FRAME_INFO	*	Exp_Header;
 @@ -4292,6 +4292,8 @@ bool PreLoadEnemies( void )
  			fread( &Formationlink, sizeof( int16_t ), 1, fp );
  			fread( &GenerationDelay, sizeof( float ), 1, fp );
@@ -72,8 +542,45 @@ index c6386bf..de17b0b 100755
  			ModelNum = EnemyType;
  
  			if( (EnemyType != ENEMY_Boss_Exogenon) || (Exogenon_Num_StartPos == 0) )
+@@ -4610,12 +4613,12 @@ bool LoadEnemies( void )
+ 					{
+ 						if( ModelNames[ ModelNum ].DoIMorph )
+ 						{
+-							GetMXABoundingBox( &MxaModelHeaders[ ModelNum ], &MATRIX_Identity, &TempVector, &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
++							GetMXABoundingBox( &(*MxaModelHeaders[ ModelNum ]), &MATRIX_Identity, &TempVector, &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
+ 							MaximizeBoundingBox( &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
+ 						}
+ 						else
+ 						{
+-							GetMXBoundingBox( &ModelHeaders[ ModelNum ], &MATRIX_Identity, &TempVector, &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
++							GetMXBoundingBox( &(*ModelHeaders[ ModelNum ]), &MATRIX_Identity, &TempVector, &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
+ 							MaximizeBoundingBox( &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
+ 						}
+ 					}
+@@ -5315,8 +5318,8 @@ ENEMY * InitOneEnemy( u_int16_t GenType, VECTOR * Pos, VECTOR * Dir, VECTOR * Up
+ 
+ 				if( ModelNames[ Models[ ModelIndex ].ModelNum ].DoIMorph )
+ 				{
+-					if( MxaModelHeaders[ Models[ ModelIndex ].ModelNum ].NumSpotFX &&
+-						MxaModelHeaders[ Models[ ModelIndex ].ModelNum ].SpotFX )
++					if( (*MxaModelHeaders[ Models[ ModelIndex ].ModelNum ]).NumSpotFX &&
++						(*MxaModelHeaders[ Models[ ModelIndex ].ModelNum ]).SpotFX )
+ 					{
+ 						Models[ ModelIndex ].Func = MODFUNC_ProcessSpotFX;
+ 						SetupModelSpotFX( ModelIndex );
+@@ -5324,8 +5327,8 @@ ENEMY * InitOneEnemy( u_int16_t GenType, VECTOR * Pos, VECTOR * Dir, VECTOR * Up
+ 				}
+ 				else
+ 				{
+-					if( ModelHeaders[ Models[ ModelIndex ].ModelNum ].NumSpotFX &&
+-						ModelHeaders[ Models[ ModelIndex ].ModelNum ].SpotFX )
++					if( (*ModelHeaders[ Models[ ModelIndex ].ModelNum ]).NumSpotFX &&
++						(*ModelHeaders[ Models[ ModelIndex ].ModelNum ]).SpotFX )
+ 					{
+ 						Models[ ModelIndex ].Func = MODFUNC_ProcessSpotFX;
+ 						SetupModelSpotFX( ModelIndex );
 diff --git a/main.c b/main.c
-index 7ef8157..7f592e2 100644
+index 7ef8157..9c3ef51 100644
 --- a/main.c
 +++ b/main.c
 @@ -405,8 +405,8 @@ extern bool InitScene(void);
@@ -87,8 +594,33 @@ index 7ef8157..7f592e2 100644
  extern RENDEROBJECT RenderBufs[4];
  
  static bool AppInit( char * lpCmdLine )
+@@ -546,7 +546,7 @@ static bool RenderLoop()
+     // Call the sample's RenderScene to render this frame
+     if (!RenderScene())
+ 	{
+-        Msg("RenderScene failed.\n");
++        DebugPrintf("RenderScene failed.\n");	// the message before it says why
+         return false;
+     }
+ 
+@@ -624,13 +624,13 @@ int main( int argc, char* argv[] )
+ 			if( SeriousError )
+ 			{
+ 				CleanUpAndPostQuit();
+-				break;
++				goto FAILURE;
+ 			}
+ 
+ 			if (failcount == 3) {
+ 				DebugPrintf("Rendering has failed too many times.  Aborting execution.\n");
+ 				CleanUpAndPostQuit();
+-				break;
++				goto FAILURE;
+ 			}
+ 
+         }
 diff --git a/main_sdl.c b/main_sdl.c
-index 2fa3292..5a02d52 100644
+index 2fa3292..ebca6b5 100644
 --- a/main_sdl.c
 +++ b/main_sdl.c
 @@ -50,9 +50,11 @@ bool sdl_init( void )
@@ -104,6 +636,18 @@ index 2fa3292..5a02d52 100644
  {640,480},
  {800,600}, // default window mode
  {1024,768},
+@@ -89,7 +91,11 @@ static void init_video_modes( u_int32_t window_flags )
+ 	) render_info.CurrMode = 0;
+ 
+ 	// in window mode default to 800x600 
++#ifdef FORSAKEN_PORT
++	else render_info.CurrMode = 1;
++#else
+ 	else render_info.CurrMode = 2;
++#endif
+ 
+ 	// try to find the users preferred mode
+ 	for( i = 1; i < render_info.NumModes; i++ ) // skip mode 0
 diff --git a/mload.c b/mload.c
 index 652fadf..e459c09 100755
 --- a/mload.c
@@ -154,10 +698,632 @@ index 652fadf..e459c09 100755
  
  			if ( Mloadheader->Group[group].colour_cell_pnt[i] )
 diff --git a/models.c b/models.c
-index 33335cb..7ac722e 100755
+index 33335cb..559318d 100755
 --- a/models.c
 +++ b/models.c
-@@ -6373,6 +6373,7 @@ void SetShipsVisibleFlag( void )
+@@ -47,7 +47,7 @@ extern	MLOADHEADER		Mloadheader;
+ extern	MCLOADHEADER	MCloadheader;
+ extern	MCLOADHEADER	MCloadheadert0;
+ extern	CAMERA			CurrentCamera;
+-extern	MXALOADHEADER	MxaModelHeaders[ MAXMXAMODELHEADERS ];
++extern MXALOADHEADER *MxaModelHeaders[ MAXMODELHEADERS ];
+ 
+ extern	BYTE			WhoIAm;
+ extern	float			framelag;
+@@ -130,7 +130,48 @@ bool	ShowBoundingBoxes = false;
+ 
+ int8_t	*	ModelPath = "data\\models\\";
+ 
+-MXLOADHEADER ModelHeaders[MAXMODELHEADERS];
++
++/* One header for each model that is loaded, not a table for all of them: a
++   level loads some 100 of the 640. An entry without a model points to an
++   empty header whose state says "not loaded". */
++MXLOADHEADER *ModelHeaders[ MAXMODELHEADERS ];
++MXALOADHEADER *MxaModelHeaders[ MAXMODELHEADERS ];
++static MXLOADHEADER NoModelHeader;
++static MXALOADHEADER NoMxaModelHeader;
++
++static void InitModelHeaders( void )
++{
++	int i;
++
++	for( i = 0; i < MAXMODELHEADERS; i++ )
++	{
++		if( !ModelHeaders[i] ) ModelHeaders[i] = &NoModelHeader;
++		if( !MxaModelHeaders[i] ) MxaModelHeaders[i] = &NoMxaModelHeader;
++	}
++}
++
++static bool AllocModelHeader( int i, bool Mxa )
++{
++	if( ModelHeaders[i] == &NoModelHeader )
++	{
++		ModelHeaders[i] = calloc( 1, sizeof( MXLOADHEADER ) );
++		if( !ModelHeaders[i] ) { ModelHeaders[i] = &NoModelHeader; return false; }
++	}
++	if( Mxa && MxaModelHeaders[i] == &NoMxaModelHeader )
++	{
++		MxaModelHeaders[i] = calloc( 1, sizeof( MXALOADHEADER ) );
++		if( !MxaModelHeaders[i] ) { MxaModelHeaders[i] = &NoMxaModelHeader; return false; }
++	}
++	return true;
++}
++
++static void FreeModelHeader( int i )
++{
++	if( ModelHeaders[i] != &NoModelHeader ) free( ModelHeaders[i] );
++	if( MxaModelHeaders[i] != &NoMxaModelHeader ) free( MxaModelHeaders[i] );
++	ModelHeaders[i] = &NoModelHeader;
++	MxaModelHeaders[i] = &NoMxaModelHeader;
++}
+ 
+ #define	RETAIN_POLYS		true
+ #define	DISCARD_POLYS		false
+@@ -720,9 +761,7 @@ MODELNAME	InterLevelModelNames[ NUM_INTERLEVEL_MODELS + 1 ] ={
+ 	{ "" , 0 , false, MODELTYPE_Static, 0, false, DONTLOAD_TPAGES, NOT_LEVEL_SPECIFIC, DO_LOAD }
+ };
+ 
+-MODELNAME	SplashModelNames[ MAXMODELHEADERS ] ={
+-	{ "" , 0 , false, MODELTYPE_Static, 0, false, DONTLOAD_TPAGES, NOT_LEVEL_SPECIFIC, DO_LOAD },
+-};
++MODELNAME	SplashModelNames[ MAXMODELHEADERS ];
+ 
+ 
+ 
+@@ -734,6 +773,8 @@ void OnceOnlyInitModel( void )
+ 	int i;
+ 	int	Count;
+ 
++	InitModelHeaders();
++
+ 	FirstModelUsed = (u_int16_t) -1;
+ 	FirstModelFree = 0;
+ 	
+@@ -803,13 +844,15 @@ bool PreInitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME *NamePnt ) // bjd
+ 
+ 				Get_Ext( NamePnt->Name, &Ext[ 0 ] );
+ 
++				if( !AllocModelHeader( i, strcasecmp( &Ext[ 0 ], "MX" ) != 0 ) ) return false;
++
+ 				if( !strcasecmp( &Ext[ 0 ], "MX" ) )
+ 				{
+ 					NamePnt->DoIMorph = false;
+ 
+ //					DebugPrintf( "PreLoading MX File %s\n", &TempFilename[ 0 ] );
+ 
+-					if( !PreMxload( &TempFilename[0], &ModelHeaders[i] , NamePnt->Panel, NamePnt->LevelSpecific ) ) return false;	// the model and visipoly data
++					if( !PreMxload( &TempFilename[0], &(*ModelHeaders[i]) , NamePnt->Panel, NamePnt->LevelSpecific ) ) return false;	// the model and visipoly data
+ 				}
+ 				else
+ 				{
+@@ -819,7 +862,7 @@ bool PreInitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME *NamePnt ) // bjd
+ 
+ //						DebugPrintf( "PreLoading MXA File %s\n", &TempFilename[ 0 ] );
+ 
+-						MxaModelHeaders[i].AllocateTPage = NamePnt->AllocateTpage;
++						(*MxaModelHeaders[i]).AllocateTPage = NamePnt->AllocateTpage;
+ 
+ 						if( !PreMxaload( &TempFilename[0], MxaModelHeaders, i, NamePnt->LevelSpecific ) ) return false;	// the model and visipoly data
+ 					}
+@@ -865,35 +908,35 @@ bool InitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt) // bjd
+ 				{
+ //					DebugPrintf( "Loading MXA File %s\n", &TempFilename[ 0 ] );
+ 
+-					if( !Mxaload( &TempFilename[0] , &MxaModelHeaders[i], NamePnt->StoreTriangles ) ) return false;	// the model and visipoly data
+-					ModelHeaders[i].LOD = NamePnt->LOD;
++					if( !Mxaload( &TempFilename[0] , &(*MxaModelHeaders[i]), NamePnt->StoreTriangles ) ) return false;	// the model and visipoly data
++					(*ModelHeaders[i]).LOD = NamePnt->LOD;
+ 
+ 					TopLeft = TempVector;
+ 					BottomRight = TempVector;
+-					GetMXABoundingBox( &MxaModelHeaders[i], &MATRIX_Identity, &TempVector, &TopLeft, &BottomRight );
+-					ModelHeaders[i].Center.x = ( TopLeft.x + ( ( BottomRight.x - TopLeft.x ) * 0.5F ) );
+-					ModelHeaders[i].Center.y = ( TopLeft.y + ( ( BottomRight.y - TopLeft.y ) * 0.5F ) );
+-					ModelHeaders[i].Center.z = ( TopLeft.z + ( ( BottomRight.z - TopLeft.z ) * 0.5F ) );
+-					ModelHeaders[i].Sizes.x = ( BottomRight.x - TopLeft.x );
+-					ModelHeaders[i].Sizes.y = ( BottomRight.y - TopLeft.y );
+-					ModelHeaders[i].Sizes.z = ( BottomRight.z - TopLeft.z );
++					GetMXABoundingBox( &(*MxaModelHeaders[i]), &MATRIX_Identity, &TempVector, &TopLeft, &BottomRight );
++					(*ModelHeaders[i]).Center.x = ( TopLeft.x + ( ( BottomRight.x - TopLeft.x ) * 0.5F ) );
++					(*ModelHeaders[i]).Center.y = ( TopLeft.y + ( ( BottomRight.y - TopLeft.y ) * 0.5F ) );
++					(*ModelHeaders[i]).Center.z = ( TopLeft.z + ( ( BottomRight.z - TopLeft.z ) * 0.5F ) );
++					(*ModelHeaders[i]).Sizes.x = ( BottomRight.x - TopLeft.x );
++					(*ModelHeaders[i]).Sizes.y = ( BottomRight.y - TopLeft.y );
++					(*ModelHeaders[i]).Sizes.z = ( BottomRight.z - TopLeft.z );
+ 				}
+ 				else
+ 				{
+ //					DebugPrintf( "Loading MX File %s\n", &TempFilename[ 0 ] );
+ 
+-					if( !Mxload( &TempFilename[0] , &ModelHeaders[i] , NamePnt->Panel, NamePnt->StoreTriangles) ) return false;	// the model and visipoly data
+-					ModelHeaders[i].LOD = NamePnt->LOD;
++					if( !Mxload( &TempFilename[0] , &(*ModelHeaders[i]) , NamePnt->Panel, NamePnt->StoreTriangles) ) return false;	// the model and visipoly data
++					(*ModelHeaders[i]).LOD = NamePnt->LOD;
+ 
+ 					TopLeft = TempVector;
+ 					BottomRight = TempVector;
+-					GetMXBoundingBox( &ModelHeaders[i], &MATRIX_Identity, &TempVector, &TopLeft, &BottomRight );
+-					ModelHeaders[i].Center.x = ( TopLeft.x + ( ( BottomRight.x - TopLeft.x ) * 0.5F ) );
+-					ModelHeaders[i].Center.y = ( TopLeft.y + ( ( BottomRight.y - TopLeft.y ) * 0.5F ) );
+-					ModelHeaders[i].Center.z = ( TopLeft.z + ( ( BottomRight.z - TopLeft.z ) * 0.5F ) );
+-					ModelHeaders[i].Sizes.x = ( BottomRight.x - TopLeft.x );
+-					ModelHeaders[i].Sizes.y = ( BottomRight.y - TopLeft.y );
+-					ModelHeaders[i].Sizes.z = ( BottomRight.z - TopLeft.z );
++					GetMXBoundingBox( &(*ModelHeaders[i]), &MATRIX_Identity, &TempVector, &TopLeft, &BottomRight );
++					(*ModelHeaders[i]).Center.x = ( TopLeft.x + ( ( BottomRight.x - TopLeft.x ) * 0.5F ) );
++					(*ModelHeaders[i]).Center.y = ( TopLeft.y + ( ( BottomRight.y - TopLeft.y ) * 0.5F ) );
++					(*ModelHeaders[i]).Center.z = ( TopLeft.z + ( ( BottomRight.z - TopLeft.z ) * 0.5F ) );
++					(*ModelHeaders[i]).Sizes.x = ( BottomRight.x - TopLeft.x );
++					(*ModelHeaders[i]).Sizes.y = ( BottomRight.y - TopLeft.y );
++					(*ModelHeaders[i]).Sizes.z = ( BottomRight.z - TopLeft.z );
+ 				}
+ 			}
+ 
+@@ -1018,20 +1061,20 @@ void KillAttachedSoundFX( u_int16_t i )
+ 		case MODFUNC_ProcessSpotFX:
+ 			if( ModelNames[ Models[i].ModelNum ].DoIMorph )
+ 			{
+-				if( MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-					MxaModelHeaders[ Models[i].ModelNum ].SpotFX )
++				if( (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++					(*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 				{
+-					SpotFXPtr = MxaModelHeaders[ Models[i].ModelNum ].SpotFX;
+-					NumSpotFX = MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++					SpotFXPtr = (*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX;
++					NumSpotFX = (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 				}
+ 			}
+ 			else
+ 			{
+-				if( ModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-					ModelHeaders[ Models[i].ModelNum ].SpotFX )
++				if( (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++					(*ModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 				{
+-					SpotFXPtr = ModelHeaders[ Models[i].ModelNum ].SpotFX;
+-					NumSpotFX = ModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++					SpotFXPtr = (*ModelHeaders[ Models[i].ModelNum ]).SpotFX;
++					NumSpotFX = (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 				}
+ 			}
+ 
+@@ -1081,20 +1124,20 @@ void KillAttachedSpotFX( u_int16_t i )
+ 		case MODFUNC_ProcessSpotFX:
+ 			if( ModelNames[ Models[i].ModelNum ].DoIMorph )
+ 			{
+-				if( MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-					MxaModelHeaders[ Models[i].ModelNum ].SpotFX )
++				if( (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++					(*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 				{
+-					SpotFXPtr = MxaModelHeaders[ Models[i].ModelNum ].SpotFX;
+-					NumSpotFX = MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++					SpotFXPtr = (*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX;
++					NumSpotFX = (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 				}
+ 			}
+ 			else
+ 			{
+-				if( ModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-					ModelHeaders[ Models[i].ModelNum ].SpotFX )
++				if( (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++					(*ModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 				{
+-					SpotFXPtr = ModelHeaders[ Models[i].ModelNum ].SpotFX;
+-					NumSpotFX = ModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++					SpotFXPtr = (*ModelHeaders[ Models[i].ModelNum ]).SpotFX;
++					NumSpotFX = (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 				}
+ 			}
+ 
+@@ -1174,11 +1217,11 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 							/*
+ 							if ( NamePnt[ i ].DoIMorph )
+ 							{
+-								if( !FadeMxaModel( &MxaModelHeaders[ i ] ))
++								if( !FadeMxaModel( &(*MxaModelHeaders[ i ]) ))
+ 									DebugPrintf("FadeMxaModel failed\n");
+ 							}
+ 							*/
+-							if (!FadeMxaModel( &MxaModelHeaders[ Models[ i ].ModelNum ] ))
++							if (!FadeMxaModel( &(*MxaModelHeaders[ Models[ i ].ModelNum ]) ))
+ 								Msg("MakeTranslucent() returned false");
+ 
+ 							TempMatrix = MATRIX_Identity;
+@@ -1193,7 +1236,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 							MatrixTranspose( &Models[ i ].Mat, &Models[ i ].InvMat );
+ 
+ 							
+-							//RefreshVertex( &MxaModelHeaders[ Models[ i ].ModelNum ],
++							//RefreshVertex( &(*MxaModelHeaders[ Models[ i ].ModelNum ]),
+ 							//	CurrentGroup, CurrentExecBuf, CurrentVert, 1.0F );
+ 
+ 							if ( BikeExpanded )
+@@ -1254,7 +1297,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 
+ 					}
+ 
+-					ENV( &ModelHeaders[Models[i].ModelNum] , &Models[i].Mat , &Models[i].Pos);
++					ENV( &(*ModelHeaders[Models[i].ModelNum]) , &Models[i].Mat , &Models[i].Pos);
+ 				
+ 					TempWorld._11 = Models[i].InvMat._11;
+ 					TempWorld._12 = Models[i].InvMat._12;
+@@ -1282,7 +1325,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 					// TODO - BEEF UP LOD LEVEL HANDLING (read notes bellow)
+ 
+ 					// set ModelNum = 0 bellow for best lod level
+-					// set ModelNum = ModelHeaders[Models[i].ModelNum].LOD bellow for worst lod level
++					// set ModelNum = (*ModelHeaders[Models[i].ModelNum]).LOD bellow for worst lod level
+ 					
+ 					// should probably add a switch to completely disable this...
+ 
+@@ -1290,7 +1333,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 					temp = DistanceVector2Vector( &Models[i].Pos, &CurrentCamera.Pos ); 
+ 		
+ 					// this is for objects that dont' support diff lod values like in title room
+-	 				if( ModelHeaders[Models[i].ModelNum].LOD == 0 )
++	 				if( (*ModelHeaders[Models[i].ModelNum]).LOD == 0 )
+ 					{
+ 						ModelNum = 0;
+ 					}
+@@ -1310,10 +1353,10 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 							temp2 = ( temp + ( ( (float) NumPickupsPerGroup[ group ] ) * ( 128.0F * GLOBAL_SCALE ) ) );
+ 								
+ 							// wtf is this?
+-							if( temp2 >= ( ( distance * GLOBAL_SCALE )  * ( (float) ModelHeaders[Models[i].ModelNum].LOD ) )  )
++							if( temp2 >= ( ( distance * GLOBAL_SCALE )  * ( (float) (*ModelHeaders[Models[i].ModelNum]).LOD ) )  )
+ 							{
+ 								// sets it to the lowest value
+-								ModelNum = ModelHeaders[Models[i].ModelNum].LOD;
++								ModelNum = (*ModelHeaders[Models[i].ModelNum]).LOD;
+ 							}
+ 							else
+ 							{
+@@ -1321,9 +1364,9 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 								ModelNum = (u_int16_t) ( temp2 / (distance*GLOBAL_SCALE )  );
+ 
+ 								// make sure we don't select a value larger than acceptable
+-								if( ModelNum > ModelHeaders[ Models[i].ModelNum ].LOD )
++								if( ModelNum > (*ModelHeaders[ Models[i].ModelNum ]).LOD )
+ 								{
+-									ModelNum = ModelHeaders[Models[i].ModelNum].LOD;
++									ModelNum = (*ModelHeaders[Models[i].ModelNum]).LOD;
+ 								}
+ 							}
+ 						}
+@@ -1342,7 +1385,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 						{
+ 							if( ( Models[i].Flags & MODFLAG_StealthOffset ) && ( Models[i].Flags & MODFLAG_Stealth ) )
+ 							{
+-								if( !InterpFrames( &MxaModelHeaders[ ModelNum + Models[i].StealthOffset ], Models[i].Frame, Models[i].InterpFrame, Models[i].InterpTime ) )
++								if( !InterpFrames( &(*MxaModelHeaders[ ModelNum + Models[i].StealthOffset ]), Models[i].Frame, Models[i].InterpFrame, Models[i].InterpTime ) )
+ 								{
+ 									Msg( "ModelDisp() InterpFrames() Failed\n" );
+ 									return false;
+@@ -1350,7 +1393,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 							}
+ 							else
+ 							{
+-								if( !InterpFrames( &MxaModelHeaders[ ModelNum ], Models[i].Frame, Models[i].InterpFrame, Models[i].InterpTime ) )
++								if( !InterpFrames( &(*MxaModelHeaders[ ModelNum ]), Models[i].Frame, Models[i].InterpFrame, Models[i].InterpTime ) )
+ 								{
+ 									Msg( "ModelDisp() InterpFrames() Failed\n" );
+ 									return false;
+@@ -1363,17 +1406,17 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 							x2 = x1;
+ 
+ #ifndef FINAL_RELEASE
+-							CreateMXABoundingBox( &MxaModelHeaders[ ModelNum ],	&Models[i].Mat, &Models[i].Pos,
++							CreateMXABoundingBox( &(*MxaModelHeaders[ ModelNum ]),	&Models[i].Mat, &Models[i].Pos,
+ 												  &Models[i].TempLines[ 0 ], Models[i].Group );
+ #endif
+ 
+-							ENVMxa( &MxaModelHeaders[ ModelNum ] , &Models[i].Mat , &Models[i].Pos);
++							ENVMxa( &(*MxaModelHeaders[ ModelNum ]) , &Models[i].Mat , &Models[i].Pos);
+ 
+ 
+ 							if( Models[i].Flags & MODFLAG_AmbientLight )
+ 							{
+ 								GetRealLightAmbient( &Models[i].Pos , &r , &g , &b );
+-								AmbientLightMxaModel( &MxaModelHeaders[ ModelNum ],
++								AmbientLightMxaModel( &(*MxaModelHeaders[ ModelNum ]),
+ 												Models[i].Red, Models[i].Green, Models[i].Blue, 0 , r , g , b);
+ 							}else if( Models[i].Flags & MODFLAG_RealLight )
+ 							{
+@@ -1381,7 +1424,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 								TempMatrix._41 = Models[i].Pos.x;
+ 								TempMatrix._42 = Models[i].Pos.y;
+ 								TempMatrix._43 = Models[i].Pos.z;
+-								XLightMxaloadHeader( &MxaModelHeaders[ ModelNum ], &Models[i].Pos, Models[i].Radius, &TempMatrix );
++								XLightMxaloadHeader( &(*MxaModelHeaders[ ModelNum ]), &Models[i].Pos, Models[i].Radius, &TempMatrix );
+ 							}
+ 
+ 							if( Models[i].Flags & MODFLAG_Stealth )
+@@ -1392,7 +1435,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 								}
+ 								else
+ 								{
+-									ModelNum += ( ModelHeaders[Models[i].ModelNum].LOD + 1 );
++									ModelNum += ( (*ModelHeaders[Models[i].ModelNum]).LOD + 1 );
+ 								}
+ 
+ 								if( !LightMxaModel( ModelNum, &Models[i].Pos, (float) Models[i].Red, (float) Models[i].Green, (float) Models[i].Blue, 255.0F ) ) DoDisplay = false;
+@@ -1403,7 +1446,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 								!( Models[i].Flags & MODFLAG_AmbientLight ) &&
+ 								!( Models[i].Flags & MODFLAG_Original ) )
+ 							{
+-								UpdateMxaModel( &MxaModelHeaders[ ModelNum ] );
++								UpdateMxaModel( &(*MxaModelHeaders[ ModelNum ]) );
+ 							}
+ 
+ 							//DebugPrintf("display = '%d', mip number = '%d', name = '%s'\n",
+@@ -1412,7 +1455,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 							if( DoDisplay )
+ 							{
+ 								//count++;
+-								if( ExecuteMxaloadHeader( &MxaModelHeaders[ModelNum], ClipGroup ) != true)
++								if( ExecuteMxaloadHeader( &(*MxaModelHeaders[ModelNum]), ClipGroup ) != true)
+ 								{
+ 									Msg( "ModelDisp() ExecuteMxaloadHeader for %s Failed\n", &ModelNames[ Models[i].ModelNum ].Name[ 0 ] );
+ #ifdef NEW_LIGHTING
+@@ -1434,14 +1477,14 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 							x2 = x1;
+ 
+ #ifndef FINAL_RELEASE
+-							CreateMXBoundingBox( &ModelHeaders[ ModelNum ],	&Models[i].Mat, &Models[i].Pos,
++							CreateMXBoundingBox( &(*ModelHeaders[ ModelNum ]),	&Models[i].Mat, &Models[i].Pos,
+ 												 &Models[i].TempLines[ 0 ], Models[i].Group );
+ #endif
+ 
+ 							if( Models[i].Flags & MODFLAG_AmbientLight )
+ 							{
+ 								GetRealLightAmbient( &Models[i].Pos , &r , &g , &b );
+-								AmbientLightMxModel( &ModelHeaders[ ModelNum ],
++								AmbientLightMxModel( &(*ModelHeaders[ ModelNum ]),
+ 												Models[i].Red, Models[i].Green, Models[i].Blue, 0 , r , g , b);
+ 							}else if( Models[i].Flags & MODFLAG_RealLight )
+ 							{
+@@ -1449,7 +1492,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 								TempMatrix._41 = Models[i].Pos.x;
+ 								TempMatrix._42 = Models[i].Pos.y;
+ 								TempMatrix._43 = Models[i].Pos.z;
+-								XLightMxloadHeader( &ModelHeaders[ ModelNum ], &Models[i].Pos, 
++								XLightMxloadHeader( &(*ModelHeaders[ ModelNum ]), &Models[i].Pos, 
+ 									Models[i].Radius, &TempMatrix );
+ 							}
+ 
+@@ -1461,7 +1504,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 								}
+ 								else
+ 								{
+-									ModelNum += ( ModelHeaders[Models[i].ModelNum].LOD + 1 );
++									ModelNum += ( (*ModelHeaders[Models[i].ModelNum]).LOD + 1 );
+ 								}
+ 
+ 								if( !LightMxModel( ModelNum, &Models[i].Pos, (float) Models[i].Red, (float) Models[i].Green, (float) Models[i].Blue, 255.0F ) ) DoDisplay = false;
+@@ -1474,7 +1517,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+ 							if( DoDisplay )
+ 							{
+ 								//count++;
+-								if( ExecuteMxloadHeader( &ModelHeaders[ ModelNum ], i ) != true)
++								if( ExecuteMxloadHeader( &(*ModelHeaders[ ModelNum ]), i ) != true)
+ 								{
+ 									Msg( "ModelDisp() ExecuteMxloadHeader for %s Failed\n",
+ 										&ModelNames[ Models[i].ModelNum ].Name[ 0 ] );
+@@ -1523,12 +1566,13 @@ bool ReleaseTitleModels( )
+ 			{
+ 				if( TitleModelSet[i].DoIMorph )
+ 				{
+-					ReleaseMxaloadheader( &MxaModelHeaders[i] );
++					ReleaseMxaloadheader( &(*MxaModelHeaders[i]) );
+ 				}
+ 				else
+ 				{
+-					ReleaseMxloadheader( &ModelHeaders[i] );
++					ReleaseMxloadheader( &(*ModelHeaders[i]) );
+ 				}
++				FreeModelHeader( i );
+ 			}
+ 		}
+ 		else break;
+@@ -1551,12 +1595,13 @@ bool ReleaseModels( )
+ 			{
+ 				if( ModelNames[i].DoIMorph )
+ 				{
+-					ReleaseMxaloadheader( &MxaModelHeaders[i] );
++					ReleaseMxaloadheader( &(*MxaModelHeaders[i]) );
+ 				}
+ 				else
+ 				{
+-					ReleaseMxloadheader( &ModelHeaders[i] );
++					ReleaseMxloadheader( &(*ModelHeaders[i]) );
+ 				}
++				FreeModelHeader( i );
+ 			}
+ 		}
+ 		else break;
+@@ -2250,20 +2295,20 @@ void ProcessModels( void )
+ 
+ 					if( ModelNames[ Models[i].ModelNum ].DoIMorph )
+ 					{
+-						if( MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-							MxaModelHeaders[ Models[i].ModelNum ].SpotFX )
++						if( (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++							(*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 						{
+-							SpotFXPtr = MxaModelHeaders[ Models[i].ModelNum ].SpotFX;
+-							NumSpotFX = MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++							SpotFXPtr = (*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX;
++							NumSpotFX = (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 						}
+ 					}
+ 					else
+ 					{
+-						if( ModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-							ModelHeaders[ Models[i].ModelNum ].SpotFX )
++						if( (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++							(*ModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 						{
+-							SpotFXPtr = ModelHeaders[ Models[i].ModelNum ].SpotFX;
+-							NumSpotFX = ModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++							SpotFXPtr = (*ModelHeaders[ Models[i].ModelNum ]).SpotFX;
++							NumSpotFX = (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 						}
+ 					}
+ 
+@@ -2714,20 +2759,20 @@ void ProcessModels( void )
+ 
+ 					if( ModelNames[ Models[i].ModelNum ].DoIMorph )
+ 					{
+-						if( MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-							MxaModelHeaders[ Models[i].ModelNum ].SpotFX )
++						if( (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++							(*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 						{
+-							SpotFXPtr = MxaModelHeaders[ Models[i].ModelNum ].SpotFX;
+-							NumSpotFX = MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++							SpotFXPtr = (*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX;
++							NumSpotFX = (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 						}
+ 					}
+ 					else
+ 					{
+-						if( ModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-							ModelHeaders[ Models[i].ModelNum ].SpotFX )
++						if( (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++							(*ModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 						{
+-							SpotFXPtr = ModelHeaders[ Models[i].ModelNum ].SpotFX;
+-							NumSpotFX = ModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++							SpotFXPtr = (*ModelHeaders[ Models[i].ModelNum ]).SpotFX;
++							NumSpotFX = (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 						}
+ 					}
+ 
+@@ -3171,7 +3216,7 @@ bool TintModel( u_int16_t Model, float RF, float GF, float BF, float TF )
+ 	MXLOADHEADER	*		DstMloadheader;
+ 	COLOR				Colour;
+ 
+-	DstMloadheader = &ModelHeaders[ Model ];
++	DstMloadheader = &(*ModelHeaders[ Model ]);
+ 
+ 	Colour = RGBA_MAKE( (u_int8_t) RF, (u_int8_t) GF, (u_int8_t) BF, (u_int8_t) TF );
+ 	if( !Colour ) return false;
+@@ -3644,7 +3689,7 @@ bool ShadeModel( u_int16_t Model, MATRIX * Matrix, float ZTrans, float Range )
+ 	float					RF, GF, BF, TF;
+ 	VECTOR					TempPoint;
+ 
+-	DstMloadheader = &ModelHeaders[ Model ];
++	DstMloadheader = &(*ModelHeaders[ Model ]);
+ 
+ 	for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
+ 	{
+@@ -3739,7 +3784,7 @@ bool LightModel( u_int16_t Model, VECTOR * Pos )
+ 	return true;
+ #endif
+ 
+-	DstMloadheader = &ModelHeaders[ Model ];
++	DstMloadheader = &(*ModelHeaders[ Model ]);
+ 
+ 	LightPnt = FirstLightVisible;
+ 	
+@@ -3842,7 +3887,7 @@ bool LightModel2( u_int16_t Model, VECTOR * Pos )
+ 	return true;
+ #endif
+ 
+-	DstMloadheader = &ModelHeaders[ Model ];
++	DstMloadheader = &(*ModelHeaders[ Model ]);
+ 
+ 	LightPnt = FirstLightVisible;
+ 	
+@@ -3947,7 +3992,7 @@ bool LightMxModel( u_int16_t Model, VECTOR * Pos, float RF, float GF, float BF,
+ 	return true;
+ #endif
+ 
+-	DstMloadheader = &ModelHeaders[ Model ];
++	DstMloadheader = &(*ModelHeaders[ Model ]);
+ 
+ 	if( DstMloadheader->state == true )
+ 	{
+@@ -4054,7 +4099,7 @@ bool LightMxaModel( u_int16_t Model, VECTOR * Pos, float RF, float GF, float BF,
+ 	return true;
+ #endif
+ 
+-	DstMloadheader = &MxaModelHeaders[ Model ];
++	DstMloadheader = &(*MxaModelHeaders[ Model ]);
+ 
+ 	if( DstMloadheader->state == true )
+ 	{
+@@ -5502,20 +5547,20 @@ void SetupModelSpotFX( u_int16_t i )
+ 
+ 	if( ModelNames[ Models[i].ModelNum ].DoIMorph )
+ 	{
+-		if( MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-			MxaModelHeaders[ Models[i].ModelNum ].SpotFX )
++		if( (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++			(*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 		{
+-			SpotFXPtr = MxaModelHeaders[ Models[i].ModelNum ].SpotFX;
+-			NumSpotFX = MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++			SpotFXPtr = (*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX;
++			NumSpotFX = (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 		}
+ 	}
+ 	else
+ 	{
+-		if( ModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-			ModelHeaders[ Models[i].ModelNum ].SpotFX )
++		if( (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++			(*ModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 		{
+-			SpotFXPtr = ModelHeaders[ Models[i].ModelNum ].SpotFX;
+-			NumSpotFX = ModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++			SpotFXPtr = (*ModelHeaders[ Models[i].ModelNum ]).SpotFX;
++			NumSpotFX = (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 		}
+ 	}
+ 
+@@ -5912,7 +5957,7 @@ void RefreshModel( u_int16_t model )
+ 	VECTOR point;
+ 	MATRIX Mat_R;
+ 
+-	DstMloadheader = &MxaModelHeaders[ Models[ model ].ModelNum ];
++	DstMloadheader = &(*MxaModelHeaders[ Models[ model ].ModelNum ]);
+ 
+ 	BuildRotMatrix( Models[ model ].Rot.x, Models[ model ].Rot.y, Models[ model ].Rot.z, &Mat_R);
+ 	
+@@ -6273,20 +6318,20 @@ bool ReinitSpotFXSFX( u_int16_t i )
+ 
+ 	if( ModelNames[ Models[i].ModelNum ].DoIMorph )
+ 	{
+-		if( MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-			MxaModelHeaders[ Models[i].ModelNum ].SpotFX )
++		if( (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++			(*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 		{
+-			SpotFXPtr = MxaModelHeaders[ Models[i].ModelNum ].SpotFX;
+-			NumSpotFX = MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++			SpotFXPtr = (*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX;
++			NumSpotFX = (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 		}
+ 	}
+ 	else
+ 	{
+-		if( ModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-			ModelHeaders[ Models[i].ModelNum ].SpotFX )
++		if( (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++			(*ModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 		{
+-			SpotFXPtr = ModelHeaders[ Models[i].ModelNum ].SpotFX;
+-			NumSpotFX = ModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++			SpotFXPtr = (*ModelHeaders[ Models[i].ModelNum ]).SpotFX;
++			NumSpotFX = (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 		}
+ 	}
+ 
+@@ -6373,6 +6418,7 @@ void SetShipsVisibleFlag( void )
  	}
  }
  
@@ -165,7 +1331,7 @@ index 33335cb..7ac722e 100755
  /*===================================================================
  	Procedure	:	Enable and Disable Models dependant on
  				:	Level/Game mode
-@@ -6383,7 +6384,24 @@ void EnableRelavantModels( MODELNAME * ModelNamesPtr )
+@@ -6383,7 +6429,24 @@ void EnableRelavantModels( MODELNAME * ModelNamesPtr )
  {
  	if( !ModelNamesPtr ) return;
  	if( ModelNamesPtr != &ModelNames[0] ) return;
@@ -190,6 +1356,35 @@ index 33335cb..7ac722e 100755
  	if( ( ChangeLevel_MyGameStatus == STATUS_SinglePlayer ) ||
  		( ChangeLevel_MyGameStatus == STATUS_PostStartingSinglePlayer ) ||
  		( ChangeLevel_MyGameStatus == STATUS_TitleLoadGamePostStartingSinglePlayer) )
+@@ -6487,20 +6550,20 @@ void KillAllBikeEngines( void )
+ 			case MODFUNC_ProcessSpotFX:
+ 				if( ModelNames[ Models[i].ModelNum ].DoIMorph )
+ 				{
+-					if( MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-						MxaModelHeaders[ Models[i].ModelNum ].SpotFX )
++					if( (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++						(*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 					{
+-						SpotFXPtr = MxaModelHeaders[ Models[i].ModelNum ].SpotFX;
+-						NumSpotFX = MxaModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++						SpotFXPtr = (*MxaModelHeaders[ Models[i].ModelNum ]).SpotFX;
++						NumSpotFX = (*MxaModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 					}
+ 				}
+ 				else
+ 				{
+-					if( ModelHeaders[ Models[i].ModelNum ].NumSpotFX &&
+-						ModelHeaders[ Models[i].ModelNum ].SpotFX )
++					if( (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX &&
++						(*ModelHeaders[ Models[i].ModelNum ]).SpotFX )
+ 					{
+-						SpotFXPtr = ModelHeaders[ Models[i].ModelNum ].SpotFX;
+-						NumSpotFX = ModelHeaders[ Models[i].ModelNum ].NumSpotFX;
++						SpotFXPtr = (*ModelHeaders[ Models[i].ModelNum ]).SpotFX;
++						NumSpotFX = (*ModelHeaders[ Models[i].ModelNum ]).NumSpotFX;
+ 					}
+ 				}
+ 
 diff --git a/models.h b/models.h
 index c0dd634..fd01120 100755
 --- a/models.h
@@ -203,10 +1398,32 @@ index c0dd634..fd01120 100755
  #define	ORBIT_RADIUS		( 256 * GLOBAL_SCALE )
  #define	MAXMODELSPOTFX		10
  
+diff --git a/multiplayer.c b/multiplayer.c
+index 4ba2b6f..8d4f7d0 100755
+--- a/multiplayer.c
++++ b/multiplayer.c
+@@ -547,7 +547,7 @@ void BailMultiplayer( MENU * Menu )
+ 	if(IsHost)
+ 		send_tracker_finished( tracker_server, tracker_port );
+ 	network_cleanup();
+-	MenuRestart( &MENU_Start );
++	MenuRestart( StartMenu );
+ 	MyGameStatus = STATUS_Title;
+ }
+ 
 diff --git a/mxaload.c b/mxaload.c
-index 1ba5f53..629e482 100755
+index 1ba5f53..51177a3 100755
 --- a/mxaload.c
 +++ b/mxaload.c
+@@ -93,7 +93,7 @@ extern	RENDERMATRIX  TempWorld;
+ /*===================================================================
+ 		Globals...	
+ ===================================================================*/
+-MXALOADHEADER MxaModelHeaders[MAXMXAMODELHEADERS];
++extern MXALOADHEADER *MxaModelHeaders[ MAXMXAMODELHEADERS ];
+ 
+ static void
+ FixUV_MXA( u_int16_t vertices, MXAVERT *MXA_Vert, LPLVERTEX Vert, LPLVERTEX Orig_Vert )
 @@ -745,6 +745,9 @@ bool Mxaload( char * Filename, MXALOADHEADER * Mxaloadheader, bool StoreTriangle
  
  	if ( colourkey )
@@ -225,8 +1442,26 @@ index 1ba5f53..629e482 100755
  			FSReleaseRenderObject(&Mxaloadheader->Group[group].renderObject[i]);
  			if (Mxaloadheader->Group[group].poly_ptr[i])
  			{
+@@ -859,7 +863,7 @@ void ReleaseMxaloadheader( MXALOADHEADER * Mxaloadheader )
+ 	Output		:		Nothing
+ ===================================================================*/
+ extern	int16_t		LevelNum;
+-bool PreMxaload( char * Filename, MXALOADHEADER * Mxaloadheaders, int header_num, bool LevelSpecific )
++bool PreMxaload( char * Filename, MXALOADHEADER ** Mxaloadheaders, int header_num, bool LevelSpecific )
+ {
+ 	long			File_Size;
+ 	long			Read_Size;
+@@ -873,7 +877,7 @@ bool PreMxaload( char * Filename, MXALOADHEADER * Mxaloadheaders, int header_num
+ 	u_int32_t			VersionNumber;
+ 	int8_t			TempFilename[ 256 ];
+ 
+-	Mxaloadheader = &Mxaloadheaders[header_num];
++	Mxaloadheader = Mxaloadheaders[header_num];
+ 
+ 	// Mxaloadheader is not valid until everything has been done..
+ 	Mxaloadheader->state = false;
 diff --git a/mxaload.h b/mxaload.h
-index f7f7015..9b7ade2 100755
+index f7f7015..7a57fff 100755
 --- a/mxaload.h
 +++ b/mxaload.h
 @@ -30,7 +30,7 @@
@@ -247,6 +1482,15 @@ index f7f7015..9b7ade2 100755
  	LPLVERTEX originalVerts[MAXEXECBUFSPERGROUP];
  	LPTRIANGLE poly_ptr	[MAXEXECBUFSPERGROUP];
  	u_int32_t	texture_group_vert_off[MAXEXECBUFSPERGROUP][MAXMXATEXTUREGROUPSPER];
+@@ -112,7 +112,7 @@ typedef struct MXALOADHEADER{
+ /*===================================================================
+ 	Prototypes
+ ===================================================================*/
+-bool PreMxaload( char * Filename, MXALOADHEADER * Mxaloadheaders, int header_num, bool LevelSpecific );
++bool PreMxaload( char * Filename, MXALOADHEADER ** Mxaloadheaders, int header_num, bool LevelSpecific );
+ bool Mxaload( char * Filename, MXALOADHEADER * Mxaloadheader, bool StoreTriangles  );
+ bool ExecuteMxaloadHeader( MXALOADHEADER * Mxaloadheader, u_int16_t group );
+ void ReleaseMxaloadheader( MXALOADHEADER * Mxaloadheader );
 diff --git a/mxload.c b/mxload.c
 index d2fbaf6..1df8b59 100755
 --- a/mxload.c
@@ -326,9 +1570,18 @@ index 9dc00c0..fd0a661 100755
  #define	NODE_DECISION		(1<<0)
  #define	NODE_DROPMINES		(1<<1)
 diff --git a/oct2.c b/oct2.c
-index cb3bbd5..2744a82 100755
+index cb3bbd5..67a43de 100755
 --- a/oct2.c
 +++ b/oct2.c
+@@ -338,7 +338,7 @@ extern  bool ShowStats;
+ 
+ extern  u_int16_t  IsGroupVisible[MAXGROUPS];
+ 
+-extern  MXLOADHEADER ModelHeaders[MAXMODELHEADERS];
++extern MXLOADHEADER *ModelHeaders[ MAXMODELHEADERS ];
+ extern  MODELNAME TitleModelNames[MAXMODELHEADERS]; 
+ 
+ extern  char  TitleNames[8][64];  
 @@ -391,10 +391,13 @@ extern  BYTE          MyGameStatus;
  BYTE PreWaitingToSendMessagesStatus;
  extern  BYTE          GameStatus[]; // Game Status for every Ship...
@@ -347,7 +1600,33 @@ index cb3bbd5..2744a82 100755
  extern  float PyroliteAmmo;
  extern  float SussGunAmmo;
  extern  float GeneralAmmo;
-@@ -2385,8 +2388,16 @@ bool RenderScene( void )
+@@ -1679,11 +1682,16 @@ void DrawSimplePanel()
+ 
+ 			// Add Crosshair Polygon..
+ 			if(!CurrentMenu)
++#ifdef FORSAKEN_PORT	// half as large: its size is that of 800 x 600
++				AddScreenPolyTextScale( 63, viewport.X + (viewport.Width>>1), viewport.Y + (viewport.Height>>1),
++					0.5F, 0.5F, r, g, b, 255 );
++#else
+ 				AddScreenPolyText( 
+ 					(u_int16_t) 63 , 
+ 					(float) (viewport.X + (viewport.Width>>1)) , 
+ 					(float) (viewport.Y + (viewport.Height>>1)) , 
+ 					r, g, b, 255 );
++#endif
+ 
+ 			// Game Clock
+ 			if(ShowClockOnHUD)
+@@ -2101,7 +2109,7 @@ bool InitView( void )
+ 		}
+ 
+ 		if ( !CurrentMenu )
+-		  MenuRestart( &MENU_Start );
++		  MenuRestart( StartMenu );
+     break;
+ 
+   case STATUS_ViewingScore:
+@@ -2385,8 +2393,16 @@ bool RenderScene( void )
      if ( !WaitFrames )
      {
        WaitFrames = 2;
@@ -355,8 +1634,8 @@ index cb3bbd5..2744a82 100755
        ReleaseView();
 +      MyGameStatus = STATUS_Title;
 +      { // the title room again: it was drawn from released models here
-+        extern bool TitleInitDone, InitialTexturesSet; extern MENU MENU_Start;
-+        MenuRestart( &MENU_Start );
++        extern bool TitleInitDone, InitialTexturesSet; extern MENU *StartMenu;
++        MenuRestart( StartMenu );
 +        TitleInitDone = false;
 +        InitialTexturesSet = false;
 +        InitScene();
@@ -365,7 +1644,16 @@ index cb3bbd5..2744a82 100755
      }
      break;
  
-@@ -4960,14 +4971,14 @@ void InitRenderBufs(/* LPDIRECT3DDEVICE lpDev */) // bjd
+@@ -3088,7 +3104,7 @@ bool RenderScene( void )
+ 
+     OutputVisiStats( &Mloadheader, LevelNames[ LevelNum ] );
+     MenuAbort();
+-    MenuRestart( &MENU_Start );
++    MenuRestart( StartMenu );
+     DestroyGame();  // DestroyGame changes MyGameStatus..So Set it back
+     MyGameStatus = STATUS_QuitCurrentGame;
+     ReleaseView();
+@@ -4960,14 +4976,14 @@ void InitRenderBufs(/* LPDIRECT3DDEVICE lpDev */) // bjd
  	DebugPrintf("InitRenderBufs\n");
  	ReleaseRenderBufs();
  	// just vertex data
@@ -386,7 +1674,7 @@ index cb3bbd5..2744a82 100755
  }
  
  void ReleaseRenderBufs( void )
-@@ -5142,7 +5153,7 @@ bool RenderCurrentCamera( void )
+@@ -5142,7 +5158,7 @@ bool RenderCurrentCamera( void )
  	{
  //		if( Skin_Execs[ Count ] != NULL )
  		{
@@ -395,7 +1683,7 @@ index cb3bbd5..2744a82 100755
  			{
  				return false;
  			}
-@@ -5232,7 +5243,7 @@ Display Group Clipped Faceme Transluecent Polys
+@@ -5232,7 +5248,7 @@ Display Group Clipped Faceme Transluecent Polys
  	{
  //		if( Portal_Execs[ Count ] != NULL )
  		{
@@ -404,11 +1692,39 @@ index cb3bbd5..2744a82 100755
  			{
  				return false;
  			}
+@@ -5652,7 +5668,7 @@ bool DispTracker( void ) // bjd
+ 	if (!FSSetView(&view))
+ 		return false;
+ 
+-	if (ReallyExecuteMxloadHeader( &ModelHeaders[MODEL_Tracker], (u_int16_t) -1 ) != true )
++	if (ReallyExecuteMxloadHeader( &(*ModelHeaders[MODEL_Tracker]), (u_int16_t) -1 ) != true )
+ 		return false;
+ 
+ #if 0
+@@ -5718,7 +5734,7 @@ bool DispTracker( void ) // bjd
+ 	if (!FSSetView(&view))
+ 		return false;
+ 
+-    if (ReallyExecuteMxloadHeader( &ModelHeaders[MODEL_Ping], (u_int16_t) -1 ) != true )
++    if (ReallyExecuteMxloadHeader( &(*ModelHeaders[MODEL_Ping]), (u_int16_t) -1 ) != true )
+       return false;
+   }
+ 
 diff --git a/pickups.c b/pickups.c
-index 20c8002..57645df 100755
+index 20c8002..a7b84ec 100755
 --- a/pickups.c
 +++ b/pickups.c
-@@ -3479,6 +3479,8 @@ bool LoadPickupsPositions( void )
+@@ -179,7 +179,8 @@ int16_t			NumPickupType[ MAXPICKUPTYPES ];
+ int16_t			MaxPickupType[ MAXPICKUPTYPES ];
+ PICKUP	*		PickupGroups[ MAXGROUPS ];
+ PICKUP			Pickups[ MAXPICKUPS ];
+-PICKUP			PickupsCopy[ MAX_PLAYERS ][ MAXPICKUPS ];
++/* For a player who joins a network game; made when one does. */
++PICKUP			*PickupsCopy[ MAX_PLAYERS ];
+ REGENPOINT	*	RegenSlotsCopy[ MAX_PLAYERS ];
+ u_int16_t			FirstPickupUsed;
+ u_int16_t			FirstPickupFree;
+@@ -3479,6 +3480,8 @@ bool LoadPickupsPositions( void )
          fread( &RegenPoints[ Count ].Type,     sizeof( u_int16_t ), 1, fp );
          fread( &RegenPoints[ Count ].TriggerMod, sizeof( u_int16_t ), 1, fp );
  
@@ -417,6 +1733,196 @@ index 20c8002..57645df 100755
          /* if pickup is not valid */
          if(
            /* if pickup is NOT a valid type */
+@@ -4156,7 +4159,7 @@ void GenPickupList( u_int16_t Ship, SHORTPICKUP * PickupSlots, BYTE * NumPickups
+ 	{
+ 		i = ( Count + ( Section * MAXGENPICKUPCOUNT ) );
+ 
+-		if( i < MAXPICKUPS )
++		if( i < MAXPICKUPS && PickupsCopy[ Ship ] )
+ 		{
+ 			if( PickupsCopy[ Ship ][ i ].Type != (u_int16_t) -1 )
+ 			{
+@@ -4305,6 +4308,10 @@ void CopyPickups( u_int16_t Player )
+ 	u_int16_t	i;
+ 	int16_t	Num = 0;
+ 
++	if( !PickupsCopy[ Player ] )
++		PickupsCopy[ Player ] = calloc( MAXPICKUPS, sizeof( PICKUP ) );
++	if( !PickupsCopy[ Player ] ) return;
++
+ 	for( i = 0; i < MAXPICKUPS; i++ )
+ 	{
+ 		PickupsCopy[ Player ][ i ].Type = (u_int16_t) -1;
+diff --git a/primary.c b/primary.c
+index 58d9f38..fc5dbce 100755
+--- a/primary.c
++++ b/primary.c
+@@ -128,8 +128,8 @@ extern	ENEMY_TYPES		EnemyTypes[ MAX_ENEMY_TYPES ];
+ extern	int16_t			NumSecBullsPerGroup[ MAXGROUPS ];
+ extern	SECONDARYWEAPONBULLET *	SecBullGroups[ MAXGROUPS ];
+ extern	bool            IsHost;
+-extern	MXLOADHEADER	ModelHeaders[MAXMODELHEADERS];
+-extern	MXALOADHEADER	MxaModelHeaders[ MAXMXAMODELHEADERS ];
++extern MXLOADHEADER *ModelHeaders[ MAXMODELHEADERS ];
++extern MXALOADHEADER *MxaModelHeaders[ MAXMODELHEADERS ];
+ extern	int				outside_map;
+ extern	bool			PlayDemo;
+ 
+@@ -724,6 +724,8 @@ void RestoreWeapons( void )
+ 	PrimaryWeaponsGot[ SUSS_GUN ] = 0;
+ 	PrimaryWeaponsGot[ LASER ] = 0;
+ 
++	if ( WhoIAm > MAX_PLAYERS )	// 255 before the first game: it wrote behind the array
++		return;
+ 	Ships[ WhoIAm ].Primary = PULSAR;
+ 	Ships[ WhoIAm ].Secondary = MUGMISSILE;
+ }
+@@ -1715,11 +1717,11 @@ void ProcessPrimaryBullets( void )
+ 						case OWNER_MODELSPOTFX:
+ 							if( ModelNames[ Models[ PrimBulls[i].Owner ].ModelNum ].DoIMorph )
+ 							{
+-								SpotFXPtr = ( MxaModelHeaders[ Models[ PrimBulls[i].Owner ].ModelNum ].SpotFX + PrimBulls[i].SpotFX );
++								SpotFXPtr = ( (*MxaModelHeaders[ Models[ PrimBulls[i].Owner ].ModelNum ]).SpotFX + PrimBulls[i].SpotFX );
+ 							}
+ 							else
+ 							{
+-								SpotFXPtr = ( ModelHeaders[ Models[ PrimBulls[i].Owner ].ModelNum ].SpotFX + PrimBulls[i].SpotFX );
++								SpotFXPtr = ( (*ModelHeaders[ Models[ PrimBulls[i].Owner ].ModelNum ]).SpotFX + PrimBulls[i].SpotFX );
+ 							}
+ 
+ 							ApplyMatrix( &Models[ PrimBulls[i].Owner ].Mat, &SpotFXPtr->Pos, &TempVector );
+@@ -5789,11 +5791,11 @@ void CreateLaserPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int16_t Grou
+ 		case OWNER_MODELSPOTFX:
+ 			if( ModelNames[ Models[ PrimBulls[ i ].Owner ].ModelNum ].DoIMorph )
+ 			{
+-				SpotFXPtr = ( MxaModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ].SpotFX );
++				SpotFXPtr = ( (*MxaModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ]).SpotFX );
+ 			}
+ 			else
+ 			{
+-				SpotFXPtr = ( ModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ].SpotFX );
++				SpotFXPtr = ( (*ModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ]).SpotFX );
+ 			}
+ 
+ 			if( SpotFXPtr )
+@@ -5971,11 +5973,11 @@ void CreateNmeLaserPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int16_t G
+ 		case OWNER_MODELSPOTFX:
+ 			if( ModelNames[ Models[ PrimBulls[ i ].Owner ].ModelNum ].DoIMorph )
+ 			{
+-				SpotFXPtr = ( MxaModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ].SpotFX );
++				SpotFXPtr = ( (*MxaModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ]).SpotFX );
+ 			}
+ 			else
+ 			{
+-				SpotFXPtr = ( ModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ].SpotFX );
++				SpotFXPtr = ( (*ModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ]).SpotFX );
+ 			}
+ 
+ 			if( SpotFXPtr )
+@@ -6150,11 +6152,11 @@ void CreateNmePowerLaserPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int1
+ 		case OWNER_MODELSPOTFX:
+ 			if( ModelNames[ Models[ PrimBulls[ i ].Owner ].ModelNum ].DoIMorph )
+ 			{
+-				SpotFXPtr = ( MxaModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ].SpotFX );
++				SpotFXPtr = ( (*MxaModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ]).SpotFX );
+ 			}
+ 			else
+ 			{
+-				SpotFXPtr = ( ModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ].SpotFX );
++				SpotFXPtr = ( (*ModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ]).SpotFX );
+ 			}
+ 
+ 			if( SpotFXPtr )
+@@ -6306,11 +6308,11 @@ void CreateNmeLightningPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int16
+ 		case OWNER_MODELSPOTFX:
+ 			if( ModelNames[ Models[ PrimBulls[ i ].Owner ].ModelNum ].DoIMorph )
+ 			{
+-				SpotFXPtr = ( MxaModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ].SpotFX );
++				SpotFXPtr = ( (*MxaModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ]).SpotFX );
+ 			}
+ 			else
+ 			{
+-				SpotFXPtr = ( ModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ].SpotFX );
++				SpotFXPtr = ( (*ModelHeaders[ Models[ PrimBulls[ i ].Owner ].ModelNum ]).SpotFX );
+ 			}
+ 
+ 			if( SpotFXPtr )
+@@ -8810,11 +8812,11 @@ void GetLaserLocalVector( u_int16_t i, VECTOR * LocalVector )
+ 				case OWNER_MODELSPOTFX:
+ 					if( ModelNames[ Models[ PrimBulls[i].Owner ].ModelNum ].DoIMorph )
+ 					{
+-						SpotFXPtr = ( MxaModelHeaders[ Models[ PrimBulls[i].Owner ].ModelNum ].SpotFX + PrimBulls[i].SpotFX );
++						SpotFXPtr = ( (*MxaModelHeaders[ Models[ PrimBulls[i].Owner ].ModelNum ]).SpotFX + PrimBulls[i].SpotFX );
+ 					}
+ 					else
+ 					{
+-						SpotFXPtr = ( ModelHeaders[ Models[ PrimBulls[i].Owner ].ModelNum ].SpotFX + PrimBulls[i].SpotFX );
++						SpotFXPtr = ( (*ModelHeaders[ Models[ PrimBulls[i].Owner ].ModelNum ]).SpotFX + PrimBulls[i].SpotFX );
+ 					}
+ 
+ 					ApplyMatrix( &Models[ PrimBulls[i].Owner ].InvMat, &PrimBulls[i].Dir, LocalVector );
+diff --git a/secondary.c b/secondary.c
+index e020664..788d807 100755
+--- a/secondary.c
++++ b/secondary.c
+@@ -243,7 +243,8 @@ ENTRY	*	FirstFree = &EntryList[ 0 ];
+ ENTRY	*	FirstUsed = NULL;
+ 
+ SECONDARYWEAPONBULLET	SecBulls[MAXSECONDARYWEAPONBULLETS];
+-SHORTMINE	MinesCopy[ MAX_PLAYERS ][ MAXSECONDARYWEAPONBULLETS ];
++/* For a player who joins a network game; made when one does. */
++SHORTMINE	*MinesCopy[ MAX_PLAYERS ];
+ u_int16_t		FirstSecBullUsed;
+ u_int16_t		FirstSecBullFree;
+ float		SecondaryFireDelay = 0.0F;
+@@ -7657,7 +7658,7 @@ void GenMineList( u_int16_t Ship, SHORTMINE * MineSlots, BYTE * NumMines, BYTE S
+ 	{
+ 		i = ( Count + ( Section * MAXGENMINECOUNT ) );
+ 
+-		if( i < MAXSECONDARYWEAPONBULLETS )
++		if( i < MAXSECONDARYWEAPONBULLETS && MinesCopy[ Ship ] )
+ 		{
+ 			if( MinesCopy[ Ship ][ i ].Owner != (u_int16_t) -1 )
+ 			{
+@@ -7784,6 +7785,10 @@ void CopyMines( u_int16_t Player )
+ 
+ 	timer_run( &last_mine_timer );
+ 
++	if( !MinesCopy[ Player ] )
++		MinesCopy[ Player ] = calloc( MAXSECONDARYWEAPONBULLETS, sizeof( SHORTMINE ) );
++	if( !MinesCopy[ Player ] ) return;
++
+ 	for( i = 0; i < MAXSECONDARYWEAPONBULLETS; i++ )
+ 	{
+ 		MinesCopy[ Player ][ i ].Owner = (u_int16_t) -1;
+diff --git a/sfx.c b/sfx.c
+index 9e4e71a..1395c1c 100755
+--- a/sfx.c
++++ b/sfx.c
+@@ -1164,7 +1164,7 @@ int16_t ReturnSFXIndex( char *file )
+ 		// if still not flags...
+ 		if ( !found )
+ 		{
+-			Msg("Level specific sfx %s not found in LevelSpecificSfxLookup - please tell Phil\n", file);
++			DebugPrintf("Level specific sfx %s not found in LevelSpecificSfxLookup - please tell Phil\n", file);
+ 			return -1;
+ 		}
+ 	}
+diff --git a/ships.c b/ships.c
+index 6169518..3388332 100755
+--- a/ships.c
++++ b/ships.c
+@@ -109,8 +109,8 @@ extern	MATRIX TempMatrix;
+ extern USERCONFIG *player_config;
+ extern char MyName[];
+ extern char NickName[];
+-extern	MLOADHEADER ModelHeaders[MAXMODELHEADERS];
+-extern	MXALOADHEADER MxaModelHeaders[MAXMXAMODELHEADERS];
++extern MXLOADHEADER *ModelHeaders[ MAXMODELHEADERS ];
++extern MXALOADHEADER *MxaModelHeaders[ MAXMODELHEADERS ];
+ extern	bool	DebugInfo;
+ extern	bool	GodMode;
+ extern MLOADHEADER Mloadheader;
 diff --git a/skin.c b/skin.c
 index 8e26319..8d0642e 100755
 --- a/skin.c
@@ -454,6 +1960,275 @@ index 4ac1621..ac19435 100755
  #define	MAX_TRIS_PER_EXEC	300
  
  /*===================================================================
+diff --git a/title.c b/title.c
+index 71d8063..8466501 100755
+--- a/title.c
++++ b/title.c
+@@ -205,7 +205,7 @@ extern	FMPOLY			FmPolys[MAXNUMOF2DPOLYS];
+ extern	POLY   			Polys[MAXPOLYS];
+ extern  SCRPOLY			ScrPolys[ MAXNUMOFSCRPOLYS ];
+ extern	LINE			Lines[ MAXLINES ];
+-extern	MXALOADHEADER	MxaModelHeaders[ MAXMXAMODELHEADERS ];
++extern MXALOADHEADER *MxaModelHeaders[ MAXMODELHEADERS ];
+ extern	FRAME_INFO	*	Title_Fonts_Header;
+ extern	FRAME_INFO	*	Title_Chars1_Header;
+ extern	FRAME_INFO	*	Title_Chars2_Header;
+@@ -216,7 +216,11 @@ extern	RENDEROBJECT RenderBufs[4];
+ extern	int16_t		NumLevels;
+ 
+ #define REGISTRY_EXPIRE_TIME	"ServiceID"
++#ifdef FORSAKEN_PORT	// where it is found again at the next start
++#define DEFAULT_CONFIG_FILE		"pilots\\"DEFAULT_PLAYER_NAME".txt"
++#else
+ #define DEFAULT_CONFIG_FILE		DEFAULT_PLAYER_NAME".txt"
++#endif
+ 
+ char	*config_name = NULL;
+ char	old_config[256] = "";
+@@ -257,7 +261,7 @@ extern	MODEL	Models[];
+ u_int16_t	BackgroundModel[NUMOFTITLEMODELS];
+ extern	TLOADHEADER Tloadheader;
+ extern	float	LastDistance[];
+-extern	MXLOADHEADER ModelHeaders[];
++extern MXLOADHEADER *ModelHeaders[ MAXMODELHEADERS ];
+ extern	MODELNAME	TitleModelNames[]; 
+ extern	MODELNAME	InterLevelModelNames[];
+ extern	char *PrimaryDescription[];
+@@ -338,6 +342,8 @@ char ErrorMessage[256];
+ char NotifyMessage[ 256 ];
+ int	ErrorMoveBackBy;
+ MENU * ErrorNewMenu;
++extern MENU MENU_Start;
++MENU * StartMenu = &MENU_Start;	// the menu that the title starts with
+ bool IgnoreMenuFuncs = false;
+ 
+ /*===================================================================
+@@ -3205,7 +3211,7 @@ bool Turned[6], LastTurned[6], RotateSetup, DoHighlight,
+ 	 OnRotateVDU, OnVDUflip, RotVDU, PanDone, VDU_Active;
+ 
+ 
+-MXLOADHEADER ModelHeaders[MAXMODELHEADERS];	//as defined in models.c
++extern MXLOADHEADER *ModelHeaders[ MAXMODELHEADERS ];
+ 
+ POLYANIM *PolyAnim[6];
+ MXLOADHEADER * Mxloadheader[6];
+@@ -3991,7 +3997,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
+ 
+ 	if ( TitleModelSet[ Model ].DoIMorph )
+ 	{
+-		mxaheader = &MxaModelHeaders[ Models[Model].ModelNum];
++		mxaheader = &(*MxaModelHeaders[ Models[Model].ModelNum]);
+ 
+ 		for( Group = 0; Group < mxaheader->num_groups; Group++ )
+ 		{
+@@ -4167,7 +4173,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
+ 		}
+ 	}else
+ 	{
+-		mxheader = &ModelHeaders[ Models[Model].ModelNum];
++		mxheader = &(*ModelHeaders[ Models[Model].ModelNum]);
+ 
+ 		for( Group = 0; Group < mxheader->num_groups; Group++ )
+ 		{
+@@ -4948,7 +4954,7 @@ bool DisplayTitle(void)
+ 
+ 	   	for (i=0; i<6; i++)
+ 		{
+-			Mxloadheader[i] = &ModelHeaders[BackgroundModel[i]];
++			Mxloadheader[i] = &(*ModelHeaders[BackgroundModel[i]]);
+ 			PolyAnim[i] = Mxloadheader[i]->Group[0].polyanim[0];
+ 			PolyAnim[i]->newframe = CurrentTextures[i];
+ 			PolyAnim[i]->State = TEXTUREANIM_Stop;
+@@ -4991,7 +4997,7 @@ bool DisplayTitle(void)
+ 		SetFOV( START_FOV );	// in case player was using nitro when finishing level!
+ 
+ 		if (UseNewMenus)
+-			MENU_Start = MENU_NEW_Start;
++			StartMenu = &MENU_NEW_Start;
+ 
+ 		switch ( QuickStart )
+ 		{
+@@ -5002,9 +5008,9 @@ bool DisplayTitle(void)
+ 			StackMode = DISC_MODE_NONE;
+ 			StackStatus = DISC_NOTHING;
+ 			
+-			MENU_Start = MENU_NEW_CreateGame;
++			StartMenu = &MENU_NEW_CreateGame;
+ 			
+-			MenuRestart( &MENU_Start );
++			MenuRestart( StartMenu );
+ 			StackMode = DISC_MODE_NONE;
+ 			StackStatus = DISC_NOTHING;
+ 
+@@ -5017,9 +5023,9 @@ bool DisplayTitle(void)
+ 			StackMode = DISC_MODE_NONE;
+ 			StackStatus = DISC_NOTHING;
+ 			
+-			MENU_Start = MENU_NEW_ChooseConnectionToJoin;
++			StartMenu = &MENU_NEW_ChooseConnectionToJoin;
+ 			
+-			MenuRestart( &MENU_Start );
++			MenuRestart( StartMenu );
+ 			StackMode = DISC_MODE_NONE;
+ 			StackStatus = DISC_NOTHING;
+ 			
+@@ -5033,20 +5039,20 @@ bool DisplayTitle(void)
+ 			StackMode = DISC_MODE_NONE;
+ 			StackStatus = DISC_NOTHING;
+ 			
+-			MENU_Start = MENU_NEW_Notify;
++			StartMenu = &MENU_NEW_Notify;
+ 			
+-			MenuRestart( &MENU_Start );
++			MenuRestart( StartMenu );
+ 			StackMode = DISC_MODE_NONE;
+ 			StackStatus = DISC_NOTHING;
+ 			break;
+ 		default:
+ 			if ( MyGameStatus != STATUS_BetweenLevels )
+-				MenuRestart( &MENU_Start );
++				MenuRestart( StartMenu );
+ 		}
+ 	}
+ 
+ #if 0
+-	VduHeader = &ModelHeaders[BackgroundModel[TITLE_MODEL_VDU]];
++	VduHeader = &(*ModelHeaders[BackgroundModel[TITLE_MODEL_VDU]]);
+ 	//VduAnim = VduHeader->Group[0].polyanim[0];
+ 	//VertPtr = VduAnim->vert;
+ 
+@@ -5148,7 +5154,7 @@ Event handling
+ 	else
+ 	{
+ 		if( MyGameStatus == STATUS_Title )
+-			MenuRestart( &MENU_Start );	
++			MenuRestart( StartMenu );	
+ 		SetFOV(START_FOV);
+ 	}
+ 
+@@ -5786,7 +5792,7 @@ void MenuBackSpecific( MENU *Menu, bool UseExitFuncs )
+ {
+ 	IgnoreMenuFuncs = !UseExitFuncs;
+ 	
+-	while( ( CurrentMenu != Menu ) && ( CurrentMenu != &MENU_Start ) )
++	while( ( CurrentMenu != Menu ) && ( CurrentMenu != StartMenu ) )
+ 		MenuBack();
+ 
+ 	IgnoreMenuFuncs = false;
+@@ -9572,7 +9578,7 @@ bool TintModelVertices( u_int16_t Model, float percent, EXCLUDEDVERTICES *Exclud
+ 	int NumberToExclude;
+ 	int ExcludedSoFar = 0;
+ 
+-	DstMloadheader = &ModelHeaders[ Model ];
++	DstMloadheader = &(*ModelHeaders[ Model ]);
+ 
+ 	for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
+ 	{
+@@ -9662,7 +9668,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
+ 
+ 	if ( TitleModelSet[ Model ].DoIMorph )
+ 	{
+-		ModelHeaderPtr = &MxaModelHeaders[ Models[Model].ModelNum];
++		ModelHeaderPtr = &(*MxaModelHeaders[ Models[Model].ModelNum]);
+ 
+ 		*minoffset = 0.0F;
+ 		*maxoffset = 0.0F;
+@@ -9693,7 +9699,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
+ 		}
+ 	}else
+ 	{
+-		MxModelHeaderPtr = &ModelHeaders[ Models[Model].ModelNum];
++		MxModelHeaderPtr = &(*ModelHeaders[ Models[Model].ModelNum]);
+ 
+ 		*minoffset = 0.0F;
+ 		*maxoffset = 0.0F;
+@@ -9743,7 +9749,7 @@ bool MakeTranslucent( u_int16_t Model )
+ 
+ 	if ( TitleModelSet[ Model ].DoIMorph )
+ 	{
+-		DstMloadheader = &MxaModelHeaders[ Models[Model].ModelNum];
++		DstMloadheader = &(*MxaModelHeaders[ Models[Model].ModelNum]);
+ 
+ 		for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
+ 		{
+@@ -9805,7 +9811,7 @@ bool MakeTranslucent( u_int16_t Model )
+ 		return true;
+ 	}else
+ 	{
+-		DstMxloadheader = &ModelHeaders[ Models[Model].ModelNum];
++		DstMxloadheader = &(*ModelHeaders[ Models[Model].ModelNum]);
+ 
+ 		for( Group = 0; Group < DstMxloadheader->num_groups; Group++ )
+ 		{
+@@ -9876,7 +9882,7 @@ bool TintOneVertex( u_int16_t Model, u_int16_t Group, u_int16_t ExecBuf, int Ver
+ 	u_int8_t red, green, blue, alpha;
+ 	u_int8_t vred, vgreen, vblue, valpha;
+ 
+-	DstMloadheader = &ModelHeaders[ Model ];
++	DstMloadheader = &(*ModelHeaders[ Model ]);
+ 
+ 	if (!(FSLockVertexBuffer(&DstMloadheader->Group[ Group ].renderObject[ExecBuf], &DstlpD3DLVERTEX)))
+ 	{
+@@ -12977,15 +12983,15 @@ void GetTVCoords( POLY *poly, float zoffset )
+ 	int g, e, vert;
+ 	LPLVERTEX VertPtr;
+ 
+-	for ( g = 0; g < ModelHeaders[ TITLE_MODEL_MenuTV ].num_groups; g++ )
++	for ( g = 0; g < (*ModelHeaders[ TITLE_MODEL_MenuTV ]).num_groups; g++ )
+ 	{
+-		for ( e = 0; e < ModelHeaders[ TITLE_MODEL_MenuTV ].Group[ g ].num_execbufs; e++ )
++		for ( e = 0; e < (*ModelHeaders[ TITLE_MODEL_MenuTV ]).Group[ g ].num_execbufs; e++ )
+ 		{
+-			if ( ModelHeaders[ TITLE_MODEL_MenuTV ].Group[ g ].polyanim[ e ]->vertices )
++			if ( (*ModelHeaders[ TITLE_MODEL_MenuTV ]).Group[ g ].polyanim[ e ]->vertices )
+ 			{
+-				for ( vert = 0; vert < ModelHeaders[ TITLE_MODEL_MenuTV ].Group[ g ].polyanim[ e ]->vertices; vert++ )
++				for ( vert = 0; vert < (*ModelHeaders[ TITLE_MODEL_MenuTV ]).Group[ g ].polyanim[ e ]->vertices; vert++ )
+ 				{
+-					VertPtr = &ModelHeaders[ TITLE_MODEL_MenuTV ].Group[ g ].originalVerts[ e ][ ModelHeaders[ TITLE_MODEL_MenuTV ].Group[ g ].polyanim[ e ]->vert[ vert ] ];
++					VertPtr = &(*ModelHeaders[ TITLE_MODEL_MenuTV ]).Group[ g ].originalVerts[ e ][ (*ModelHeaders[ TITLE_MODEL_MenuTV ]).Group[ g ].polyanim[ e ]->vert[ vert ] ];
+ 					
+ 					switch( vert )
+ 					{
+@@ -14054,7 +14060,7 @@ void MenuItemBackFromError ( MENUITEM *Item )
+ 	CheckMenuTimer();
+ 	for (i = 0; i < ErrorMoveBackBy; i++)
+ 	{
+-		if ( CurrentMenu != &MENU_Start )
++		if ( CurrentMenu != StartMenu )
+ 		{
+ 			MenuBack();
+ 			CheckMenuTimer();
+@@ -14772,7 +14778,7 @@ void AfterSpecialMessage( MENUITEM *Item )
+ 
+ 	ReleaseView();
+ 	MyGameStatus = STATUS_Title;
+-	MenuRestart( &MENU_Start );
++	MenuRestart( StartMenu );
+ 	TitleInitDone = false;
+ 	InitialTexturesSet = false;
+ 	InitScene();
+diff --git a/title.h b/title.h
+index 7aae472..3b4425e 100755
+--- a/title.h
++++ b/title.h
+@@ -390,7 +390,7 @@ struct _MENU
+ 	MenuFunc		FuncExit;
+ 	MenuStatusFunc	MenuFuncDraw;
+ 	int				MenuStatus;
+-	MENUITEM Item[ MAXMENUITEMS ];
++	MENUITEM Item[];		// as many as the menu has, the last one with x = -1
+ };
+ 
+ struct _SLIDER
+@@ -454,6 +454,7 @@ extern MENU * CurrentMenu;
+ extern MENUITEM * CurrentMenuItem;
+ extern MENU MENU_ForceAbort;
+ extern MENU MENU_Start;
++extern MENU *StartMenu;
+ extern MENU MENU_InGame;
+ extern MENU MENU_InGameSingle;
+ extern MENU MENU_Help;
 diff --git a/transexe.c b/transexe.c
 index 6b4af77..8f6d815 100755
 --- a/transexe.c
@@ -546,6 +2321,60 @@ index 47d6309..b422776 100755
  	int16_t		NumVerts;
  	u_int16_t		Model;
  	u_int16_t		group;
+diff --git a/util.c b/util.c
+index d0670bb..194d2d8 100644
+--- a/util.c
++++ b/util.c
+@@ -8,6 +8,10 @@
+ #include "string.h"
+ #include "title.h"
+ 
++#ifdef FORSAKEN_PORT
++#include "f_host.h"
++#endif
++
+ extern bool Debug;
+ bool DebugLog = false;
+ 
+@@ -38,7 +42,19 @@ char* convert_path( char* _str )
+ #else
+ 	static char temp[500];
+ 	char * str = temp;
++#ifdef FORSAKEN_PORT	// chdir() does not work there. A path that comes back a second time has its folder already
++	const char * dir = f_host_dir();
++	int n = 0;
++	if ( _str == temp )
++		return temp;
++	if ( *dir && *_str != '/' )
++		n = snprintf( temp, sizeof(temp), "%s/", dir );
++	strncpy( temp + n, _str, sizeof(temp) - n );
++	temp[ sizeof(temp) - 1 ] = 0;
++	str += n;
++#else
+ 	strncpy( temp, _str, sizeof(temp) );
++#endif
+ 	while (*str)
+ 	{
+ 		if (*str == '\\')
+@@ -188,6 +204,8 @@ void DebugPuts( char * buf )
+ 
+ #ifdef WIN32
+ 	OutputDebugString( buf );
++#elif defined(FORSAKEN_PORT)
++	f_host_log( buf );
+ #else
+ 	fputs( buf, stderr );
+ #endif
+@@ -285,6 +303,9 @@ int Msg( const char * msg, ... )
+ 
+ #else // ! WIN32
+ 
++#ifdef FORSAKEN_PORT
++	f_host_message( txt );
++#endif
+ 	DebugPrintf("Msg: %s\n",txt);
+ 
+ #endif
 diff --git a/water.c b/water.c
 index 2689d59..ace0217 100755
 --- a/water.c
