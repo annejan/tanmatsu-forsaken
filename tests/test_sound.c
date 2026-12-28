@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "../components/forsaken/port/f_sound.c"
+FILE* f_pack_open(const char* path, const char* mode) { return fopen(path, mode); }
 
 int             sound_minimum_volume;
 static int64_t  us;
@@ -24,7 +25,7 @@ void        f_log(const char* format, ...) {}
 char*       convert_path(char* s) { return s; }
 bool        f_host_sound(void (*fill)(int16_t*, int)) { speaker = fill; return true; }
 static int  locked;
-#define CHECK(x) ((x) ? (void)0 : (printf("FAIL line %d: %s\n", __LINE__, #x), exit(1)))
+#define CHECK(x) ((x) ? (void)0 : (fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x), exit(1)))
 void f_host_sound_lock(bool on) { CHECK(locked == !on); locked = on; }
 void f_host_sound_work(void (*work)(void)) { CHECK(!locked); if (at_once) work(); else waiting = work; }
 

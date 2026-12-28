@@ -127,19 +127,16 @@ void draw_clear_depth(void) {
 
 void draw_triangle(const draw_tex_t* t, const draw_corner_t* a, const draw_corner_t* b, const draw_corner_t* c, int how) {
     const draw_corner_t* const in[3] = {a, b, c};
-    const float                full  = 1 / 255.0f;
     tpk_raster_corner_t        v[3];
     float                      light = 0;
     for (int i = 0; i < 3; i++) {
         const draw_corner_t* p = in[i];
-        const float          w = 1 / p->q;
-        v[i] = (tpk_raster_corner_t){.x = p->x, .y = p->y, .q = p->q, .u = p->u * w, .v = p->v * w,
-                                     .r = p->r * full, .g = p->g * full, .b = p->b * full};
+        v[i] = (tpk_raster_corner_t){.x = p->x, .y = p->y, .q = p->q, .u = p->u, .v = p->v, .r = p->r, .g = p->g, .b = p->b};
         light = light > p->r ? light : p->r;
         light = light > p->g ? light : p->g;
         light = light > p->b ? light : p->b;
     }
-    if (how & DRAW_ADD && light < 4) {  // adds nothing that 565 can show
+    if (how & DRAW_ADD && light < 4 / 255.0f) {  // adds nothing that 565 can show
         return;
     }
     const tpk_raster_face_t face = {

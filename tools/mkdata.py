@@ -146,6 +146,9 @@ for i, p in enumerate(pages):
 for name, (i, x0, y0, fx, fy) in spot.items():
     put(f"offsets/{name}.off", off(f"sprites{i}.bmp", [((x0 + x * fx) / 256, (y0 + y * fy) / 256, (x0 + (x + w) * fx) / 256,
         (y0 + (y + h) * fy) / 256, w, h, -(w // 2), -(h // 2)) for x, y, w, h in have[name]]))
+for name, page in sheets:  # the ring of an explosion (models/shockwave.mx) asks for this page by its name
+    if name == "mushroom" and not os.path.exists(os.path.join(data, "textures/mushroom.png")):
+        put("textures/mushroom.png", ftx(page))
 notes.append(f"{len(spot)} sprite lists on {len(pages)} pages")
 
 

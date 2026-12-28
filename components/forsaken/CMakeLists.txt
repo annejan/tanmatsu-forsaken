@@ -20,7 +20,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT EXISTS ${engine}/main.c)
 endif()
 
 idf_component_register(
-    SRCS ${engine_srcs} ${glue_srcs} ${app_srcs} port/draw.c port/f_sound.c port/libc.c
+    SRCS ${engine_srcs} ${glue_srcs} ${app_srcs} port/draw.c port/f_pack.c port/f_sound.c port/libc.c
     INCLUDE_DIRS port
     PRIV_REQUIRES ${requires}
     LDFRAGMENTS linker.lf

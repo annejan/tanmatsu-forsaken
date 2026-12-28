@@ -15,6 +15,7 @@
 #include <time.h>
 
 #include "f_host.h"
+#include "f_pack.h"
 
 static int      picture;
 static uint32_t ms;
@@ -57,6 +58,8 @@ static void less(void* p) {
     }
 }
 void* __wrap_malloc(size_t n) { return more(__real_malloc(n)); }
+void* __real_aligned_alloc(size_t a, size_t n);
+void* __wrap_aligned_alloc(size_t a, size_t n) { return more(__real_aligned_alloc(a, n)); }
 void* __wrap_calloc(size_t n, size_t m) { return more(__real_calloc(n, m)); }
 void* __wrap_realloc(void* p, size_t n) { less(p); return more(__real_realloc(p, n)); }
 void  __wrap_free(void* p) { less(p); __real_free(p); }
@@ -305,6 +308,17 @@ void f_host_show(const uint16_t* p) {
     mark(130);
 #else
     sound_of_a_picture();
+    static FILE* sums;  // PORT_SUMS=<file>: a sum of each picture, to compare two builds
+    if (sums == NULL && getenv("PORT_SUMS") != NULL) {
+        sums = fopen(getenv("PORT_SUMS"), "w");
+    }
+    if (sums != NULL) {
+        uint32_t sum = 2166136261u;
+        for (int i = 0; i < W * H; i++) {
+            sum = (sum ^ p[i]) * 16777619u;
+        }
+        fprintf(sums, "%d %08x\n", picture, (unsigned)sum);
+    }
     picture++;
 #endif
     ms += step_ms;
@@ -331,6 +345,7 @@ void f_host_show(const uint16_t* p) {
 
 int main(int argc, char** argv) {
     read_script();
+    f_pack_start(f_host_dir());
     const int code = forsaken_main(argc, argv);
     f_host_exit(code);
 }

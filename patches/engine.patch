@@ -580,16 +580,54 @@ index c6386bf..c44e792 100755
  						Models[ ModelIndex ].Func = MODFUNC_ProcessSpotFX;
  						SetupModelSpotFX( ModelIndex );
 diff --git a/file.c b/file.c
-index eae2ae5..32a6d3f 100644
+index eae2ae5..8e6f1a9 100644
 --- a/file.c
 +++ b/file.c
-@@ -110,7 +110,14 @@ int folder_exists( char *pathspec, ... )
+@@ -7,6 +7,10 @@
+ #include	"main.h"
+ #include	"file.h"
+ #include	"util.h"
++#ifdef FORSAKEN_PORT
++#include	"f_pack.h"
++#include	"f_sound.h"
++#endif
+ 
+ #ifdef WIN32
+ #include	<io.h>		// for various things
+@@ -49,7 +53,11 @@ extern bool Debug;
+ 
+ FILE * file_open(char * filename, char * mode)
+ {
++#ifdef FORSAKEN_PORT	// data/ can be one file (port/f_pack.c)
++	return f_pack_open(convert_path(filename), mode);
++#else
+ 	return fopen(convert_path(filename), mode);
++#endif
+ }
+ 
+ void touch_file( char* path )
+@@ -62,6 +70,11 @@ bool is_folder( char* str )
+ {
+ 	static struct stat s;
+ 	char * path = convert_path(str);
++#ifdef FORSAKEN_PORT	// the folder data/ itself
++	const char * end = strrchr( path, '/' );
++	if ( !strcmp( end ? end + 1 : path, "data" ) && f_pack_size( "data/" ) != -2 )
++		return true;
++#endif
+ 	if ( stat( path, &s ) == 0 && s.st_mode & S_IFDIR )
+ 		return true;
+ 	DebugPrintf("folder '%s' is not a directory\n",path);
+@@ -110,7 +123,17 @@ int folder_exists( char *pathspec, ... )
  bool File_Exists( char * str )
  {
  	char * path = convert_path(str);
 +#ifdef FORSAKEN_PORT	// the names of all sounds are asked for at each start of a level
-+	int f_sound_there( const char * path );
-+	int rval = f_sound_there( path );
++	int rval = f_pack_size( path );
++	if ( rval != -2 )
++		rval = rval >= 0;
++	else
++		rval = f_sound_there( path );
 +	if ( rval < 0 )
 +		rval = (access( path, 0 ) == 0);
 +#else
@@ -598,6 +636,151 @@ index eae2ae5..32a6d3f 100644
  	DebugPrintf("file: check exists '%s' = %s\n",
  		path, (rval)?"exits":"missing");
  	return rval;
+@@ -162,6 +185,11 @@ long Get_File_Size( char * Filename )
+ 	struct stat st;
+ 
+ 	char * path = convert_path(Filename);
++#ifdef FORSAKEN_PORT
++	const int packed = f_pack_size( path );
++	if ( packed != -2 )
++		return packed < 0 ? 0 : packed;
++#endif
+ 
+   if ( !stat( path, &st ) ) 
+ 	{
+@@ -246,6 +274,19 @@ long Read_File( char * Filename, char * File_Buffer, long Read_Size )
+ 	if( Read_Size == 0 ) 
+ 		Read_Size = Get_File_Size( path );
+ 
++#ifdef FORSAKEN_PORT
++	if( f_pack_size( path ) != -2 )
++	{
++		FILE * fp = f_pack_open( path, "rb" );
++		if( fp )
++		{
++			Bytes_Read = fread( File_Buffer, 1, Read_Size, fp );
++			fclose( fp );
++		}
++		return Bytes_Read;
++	}
++#endif
++
+ 	// open the file handle
+ 	Handle = open( path, O_RDONLY | O_BINARY );
+ 
+diff --git a/lights.c b/lights.c
+index 70dfce2..54f72f1 100755
+--- a/lights.c
++++ b/lights.c
+@@ -326,7 +326,7 @@ bool	XLight1Group( MLOADHEADER * Mloadheader, u_int16_t group )
+ 	execbuf = Mloadheader->Group[group].num_execbufs;
+ 	while( execbuf--)
+ 	{
+-		if (!(FSLockVertexBuffer((RENDEROBJECT*)&Mloadheader->Group[group].renderObject[execbuf], &lpPointer)))
++		if (!(FSLockColours((RENDEROBJECT*)&Mloadheader->Group[group].renderObject[execbuf], &lpPointer)))
+ 		{
+ 			return false;
+ 		}	
+@@ -416,6 +416,9 @@ clear:					mov		eax, [esi]
+ 						}
+ 					}
+ 					else
++#ifdef FORSAKEN_PORT	// most groups have no light in them: nothing to put back
++					if( !Mloadheader->Group[group].renderObject[execbuf].plain )
++#endif
+ 					{
+ 						while( vert --)
+ 						{
+@@ -424,11 +427,17 @@ clear:					mov		eax, [esi]
+ 							lpLVERTEX2++;		
+ 						}
+ 					}
++#ifdef FORSAKEN_PORT
++					Mloadheader->Group[group].renderObject[execbuf].plain = !ShowPlaneRGB;
++#endif
+ #endif	//USEASM
+ 					
+ 				}
+ 				else
+ 				{
++#ifdef FORSAKEN_PORT
++					Mloadheader->Group[group].renderObject[execbuf].plain = false;
++#endif
+ 					//	Special Lighting effects
+ 					while( vert --)
+ 					{
+@@ -453,6 +462,9 @@ clear:					mov		eax, [esi]
+ 			}else if( GroupWaterInfo[group] == WATERSTATE_ALLWATER )
+ 			{
+ 				// ****************** Full Water Effect ********************************
++#ifdef FORSAKEN_PORT
++				Mloadheader->Group[group].renderObject[execbuf].plain = false;
++#endif
+ 				lpLVERTEX2 = Mloadheader->Group[group].originalVerts[execbuf];
+ 				lpLVERTEX = lpPointer;
+ 				vert = Mloadheader->Group[group].num_verts_per_execbuf[execbuf];
+@@ -487,6 +499,9 @@ clear:					mov		eax, [esi]
+ 				// ****************** End of Water Effect ******************************
+ 			}else{
+ 				// ****************** Partial Water Effect ******************************
++#ifdef FORSAKEN_PORT
++				Mloadheader->Group[group].renderObject[execbuf].plain = false;
++#endif
+ 				lpLVERTEX2 = Mloadheader->Group[group].originalVerts[execbuf];
+ 				lpLVERTEX = lpPointer;
+ 				vert = Mloadheader->Group[group].num_verts_per_execbuf[execbuf];
+@@ -558,6 +573,9 @@ clear:					mov		eax, [esi]
+ 						 (Temp.y <= ( half_sizey + OSize ) ) &&
+ 						 (Temp.z <= ( half_sizez + OSize ) ) )
+ 					{
++#ifdef FORSAKEN_PORT
++						Mloadheader->Group[group].renderObject[execbuf].plain = false;
++#endif
+ 						SizeX2 = OSize * OSize;
+ 						Size = 1 / SizeX2;
+ 						rlf	= XLightPnt->r; 
+@@ -962,7 +980,11 @@ bool	XLightMxloadHeader( MXLOADHEADER * MXloadheader , VECTOR * Pos , float Radi
+ 		execbuf = MXloadheader->Group[group].num_execbufs;
+ 		while( execbuf--)
+ 		{
+-			if (!(FSLockVertexBuffer(&MXloadheader->Group[group].renderObject[execbuf], &lpPointer)))
++#ifdef FORSAKEN_PORT	// a model that this view does not show needs no light
++			if( !FSSeen( &MXloadheader->Group[group].renderObject[execbuf] ) )
++				continue;
++#endif
++			if (!(FSLockColours(&MXloadheader->Group[group].renderObject[execbuf], &lpPointer)))
+ 			{
+ 				return false;
+ 			}
+@@ -973,12 +995,18 @@ bool	XLightMxloadHeader( MXLOADHEADER * MXloadheader , VECTOR * Pos , float Radi
+ 			vert = MXloadheader->Group[group].num_verts_per_execbuf[execbuf];
+ 			lpLVERTEX2 = MXloadheader->Group[group].originalVerts[execbuf];
+ 
++#ifdef FORSAKEN_PORT
++			if( !MXloadheader->Group[group].renderObject[execbuf].plain )
++#endif
+ 			while( vert --)
+ 			{
+ 				lpLVERTEX->color = lpLVERTEX2->color;
+ 				lpLVERTEX++;		
+ 				lpLVERTEX2++;		
+ 			}
++#ifdef FORSAKEN_PORT
++			MXloadheader->Group[group].renderObject[execbuf].plain = true;
++#endif
+ 		
+ 
+ 			XLightPnt = FirstLightVisible;
+@@ -1001,6 +1029,9 @@ bool	XLightMxloadHeader( MXLOADHEADER * MXloadheader , VECTOR * Pos , float Radi
+ 						 (Temp.y <= ( Radius + OSize ) ) &&
+ 						 (Temp.z <= ( Radius + OSize ) ) )
+ 					{
++#ifdef FORSAKEN_PORT
++						MXloadheader->Group[group].renderObject[execbuf].plain = false;
++#endif
+ 						SizeX2 = OSize * OSize;
+ 						Size = 1 / SizeX2;
+ 						rlf	= XLightPnt->r; 
 diff --git a/main.c b/main.c
 index 7ef8157..9c3ef51 100644
 --- a/main.c
@@ -1880,6 +2063,47 @@ index 58d9f38..fc5dbce 100755
  					}
  
  					ApplyMatrix( &Models[ PrimBulls[i].Owner ].InvMat, &PrimBulls[i].Dir, LocalVector );
+diff --git a/render.h b/render.h
+index 5acf646..57ce783 100755
+--- a/render.h
++++ b/render.h
+@@ -147,6 +147,11 @@ typedef struct RENDEROBJECT
+ 	LPARRAYBUFFER	lpNormalBuffer;
+ 	LPINDEXBUFFER	lpIndexBuffer;
+ 	bool			vbLocked;
++#ifdef FORSAKEN_PORT
++	bool	plain;		// the colours are those of originalVerts
++	unsigned char still;	// how often it was drawn since a vertex may have moved
++	void	*boxes;		// around the vertices of each texture group (port/render.c)
++#endif
+ 	int numTextureGroups;
+ 	TEXTUREGROUP textureGroups[MAX_TEXTURE_GROUPS];
+ } RENDEROBJECT;
+@@ -157,6 +162,11 @@ typedef struct LEVELRENDEROBJECT
+ 	LPARRAYBUFFER	lpNormalBuffer;
+ 	LPINDEXBUFFER	lpIndexBuffer;
+ 	bool			vbLocked;
++#ifdef FORSAKEN_PORT
++	bool	plain;		// the colours are those of originalVerts
++	unsigned char still;	// how often it was drawn since a vertex may have moved
++	void	*boxes;		// around the vertices of each texture group (port/render.c)
++#endif
+ 	int numTextureGroups;
+ 	TEXTUREGROUP textureGroups[MAX_LEVEL_TEXTURE_GROUPS];
+ } LEVELRENDEROBJECT;
+@@ -217,6 +227,12 @@ bool FSLockNormalBuffer(RENDEROBJECT *renderObject, NORMAL **normals);
+ bool FSUnlockNormalBuffer(RENDEROBJECT *renderObject);
+ bool FSCreateDynamicVertexBuffer(RENDEROBJECT *renderObject, int numVertices);
+ bool FSCreateVertexBuffer(RENDEROBJECT *renderObject, int numVertices);
++#ifdef FORSAKEN_PORT
++bool FSLockColours(RENDEROBJECT *renderObject, LVERTEX **verts);	// no vertex moves; keeps ->plain
++bool FSSeen(RENDEROBJECT *renderObject);	// false: surely outside the view
++#else
++#define FSLockColours FSLockVertexBuffer
++#endif
+ bool FSLockVertexBuffer(RENDEROBJECT *renderObject, LVERTEX **verts);
+ bool FSUnlockVertexBuffer(RENDEROBJECT *renderObject);
+ bool FSCreateDynamicIndexBuffer(RENDEROBJECT *renderObject, int numIndices);
 diff --git a/secondary.c b/secondary.c
 index e020664..788d807 100755
 --- a/secondary.c

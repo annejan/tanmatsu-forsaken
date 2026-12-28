@@ -17,12 +17,12 @@ all="$arch -g -w -O2 -ffunction-sections -fdata-sections -fno-strict-aliasing -f
 export CFLAGS="$all -std=gnu11 -fcommon -fpermissive -include $port/shim/badge_compat.h -DFLOAT_MATH -DFORSAKEN_PORT -DRENDER_DISABLED -DBSP
  -DSOUND_SUPPORT -I$port/shim -I$ENGINE"
 mkdir -p "$OUT"
-tr ' ' '\n' < "$here/host/sources.txt" | grep . | xargs -P2 -I{} sh -c '[ "$OUT/{}.o" -nt "$ENGINE/{}.c" ] && exit 0
+tr ' ' '\n' < "$here/host/sources.txt" | grep . | xargs -P2 -I{} sh -c '[ "$OUT/{}.o" -nt "$ENGINE/{}.c" ] && [ "$OUT/{}.o" -nt "$ENGINE/render.h" ] && exit 0
   extra=; [ {} = main ] && extra=-Dmain=forsaken_main
   nice -n 10 $CC $CFLAGS $extra -c "$ENGINE/{}.c" -o "$OUT/{}.o" 2> "$OUT/{}.err" || echo "FAIL {}"'
 for f in "$port"/port/{sdl12,parts,render,run}.c "$here/host/badge_libc.c"; do $CC $CFLAGS -c "$f" -o "$OUT/port_$(basename "$f" .c).o" || exit 1; done
 for f in "$port/port/draw.c" "$here/host/port/host.c"; do $CC $all -std=gnu17 -c "$f" -o "$OUT/port_$(basename "$f" .c).o" || exit 1; done
-[ -f "$port/port/f_sound.c" ] && { $CC $all -std=gnu17 -c "$port/port/f_sound.c" -o "$OUT/port_f_sound.o" || exit 1; }
+for f in f_sound f_pack; do $CC $all -std=gnu17 -c "$port/port/$f.c" -o "$OUT/port_$f.o" || exit 1; done
 "${T}g++" $fast -std=gnu++17 -g -O3 -w -fsingle-precision-constant -fno-math-errno -fno-exceptions -fno-rtti -fno-threadsafe-statics -ffunction-sections \
   -I"$kit/include" -c "$kit/src/tpk_raster.cpp" -o "$OUT/tpk_raster.o" || exit 1
 $CC $arch -O2 -w -c "$sim/rvsys.c" -o "$OUT/rvsys.o" || exit 1

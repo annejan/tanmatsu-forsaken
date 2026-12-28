@@ -16,6 +16,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "f_host.h"
+#include "f_pack.h"
 #include "f_tanmatsu.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
@@ -322,6 +323,9 @@ static bool files_there(char* error, size_t size) {
     static const char* const files[] = {"data/levels/mission.dat", "data/levels/vol2/vol2.mxv", "data/levels/vol2/vol2.bsp",
                                         "data/offsets/font512.off", "data/textures/font512.png"};
     char                     path[96];
+    if (f_pack_start(F_GAME_DIR) && f_pack_size(files[0]) >= 0) {
+        return true;
+    }
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
         snprintf(path, sizeof(path), F_GAME_DIR "/%s", files[i]);
         if (access(path, R_OK) != 0) {

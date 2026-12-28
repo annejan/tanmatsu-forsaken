@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-typedef struct { float x, y, q, u, v, r, g, b; } draw_corner_t;  // pixels; 1/w; u and v times q; colour 0 to 255
+typedef struct { float x, y, q, u, v, r, g, b; } draw_corner_t;  // pixels; 1/w; the texture's own u and v; colour 0 to 1
 typedef struct draw_tex draw_tex_t;
 typedef struct {
     uint32_t pictures, triangles, lost;            // the last two of the last picture

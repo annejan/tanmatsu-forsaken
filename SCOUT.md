@@ -1,7 +1,7 @@
 # Scout, 2026-12-28: Forsaken on the Tanmatsu
 
-*Updated the same day after the first build for the badge. What was planned and is now made has new numbers; the speed is still the
-simulator's, because that build has not run on a badge.*
+*Updated the same day after the first run on a badge: both test missions ran, 48 and 20 pictures a second in the middle (see "On the
+badge"). The tables of the scout stay as they were made; what the badge said against them stands beside them.*
 
 **Verdict: go, with two conditions.** Every mission level fits in memory after cuts that are made and tested on the PC, and the
 engine reads the level, model and texture data of Forsaken Remastered (GOG, 1.4.1) through a small converter. The
@@ -15,7 +15,7 @@ The conditions:
 2. **Ten of the 32 missions use enemies that this engine does not have**, and those enemies fire a trigger when they die.
    These missions open and can be flown through, but may be impossible to finish until the enemies are made or replaced.
 
-A first build for the badge exists (NOTES.md). Nothing ran on a badge. Nobody played the game by hand. "Measured" below means a run on the PC (32 bits), or the badge's
+Condition 1 is met: level 1 stays at 38 a second at its start and 48 in its rooms. "Measured" below means a run on the PC (32 bits), or the badge's
 compiler with a simulator of its processor. "Read" means from source or data files. "Guess" is a guess.
 MB is 10^6 bytes, a picture is a frame.
 
@@ -43,15 +43,18 @@ Need, in MB. The heap is measured with the badge's rounding of blocks; textures 
 | More while a level loads | | 1.1 (measured) |
 | Two lists of triangles, 9500 each | | 2.7 (measured) |
 | Pictures (three) and the game's stack | | 0.8 (read) |
-| Sound of one level | | none yet; 1 to 2 with a limit (guess) |
-| **Sum, level 1, while loading** | | **17.3** |
-| **Sum, `biolab`, while loading** | | **24.7** |
+| Sounds in memory | | 0.7 in `vol2`, 1.1 in `biolab`, 1.6 at most in all 32 missions (measured on the PC; the limit is 1.5 and what is heard) |
+| Code that runs from PSRAM | | 0.6 (measured, linked) |
+| Boxes around pieces of the models and rooms | | 0.1 (measured, `biolab`) |
+| **Sum, level 1, while loading** | | **18.7** |
+| **Sum, `biolab`, while loading** | | **26.5** |
 
 The heap holds the textures: 2.8 to 3.7 MB a level, at 16 bits, up to 256 x 256, with smaller copies. Measured on the PC (32 bits) with the
 badge's own files, in one walk through all 32 missions; the badge's heap may round blocks in another way.
 
-Have: 28.4 MB of PSRAM free when an app starts (measured on the badge by other ports; read in the skill). So 3.7 MB stay free in the
-worst mission, for sound, the badge's own parts and the holes between blocks. Shorter lists give back 1 MB.
+Have: 28.4 MB of PSRAM free when an app starts (measured on the badge by other ports; read in the skill). By that sum 1.9 MB stay free in the
+worst mission. The badge says better: the lists became shorter, and the first build had 7.67 MB left at the lowest point in `biolab`, 15.0 in `vol2` (measured there, without
+sound). Less sound, code and boxes, about 5.9 MB should stay free in `biolab` (worked out, not measured).
 
 - The cuts are made: one table in place of two for models, the copies of pickups and mines for multiplayer, menus with lists of their own
   length. All 32 missions ran after them with address checks, without an error.
@@ -109,7 +112,7 @@ Each row is 321 pictures. The first two columns are from the simulator. The last
 - Drawing costs 1.46 times as long when the other core uses the same PSRAM (measured in Descent 3). So the game on one core and the drawing on the other
   gains nothing here; **both cores must draw**, and the game runs between pictures.
 - My own simple renderer, with no tuning, gave 33 ms of drawing in the median of 20 missions. So the estimate does not hang on one file.
-- Not in the figures: the panel's scaling, sound (a few ms together, a guess), and more enemies in one place than a tour meets.
+- Not in the figures: the panel's scaling, sound (see "Sound"), and more enemies in one place than a tour meets.
   800x480 has four times the pixels: about 8 to 10 pictures a second, a guess from the share of drawing. Not worth it.
 - A list needs room for more triangles than Descent 3's 2600: a view through a whole mission gives up to 9200 (measured, `fishy`); start places give 170 to 1640. That view was from outside the walls; from inside the rooms it is 3190 at most, and the list now holds 4500.
 - **The finished port, priced again** (`tools/rvport.sh`, `tools/rvframe.py`): the badge's own port files and `tpk_raster`, textures of 256x256, the tour of rooms that `run.c`
@@ -127,6 +130,50 @@ Each row is 321 pictures. The first two columns are from the simulator. The last
   sends the bike back to the start. The first run of the new measurement had that fault (up to 6479 triangles, 4 pictures a second in the slowest tenth of `biolab`). The table above
   comes from an older tour with all rooms, so the two do not compare exactly.
 - The prices were fitted on another game. An error of 20% either way is normal; with 300 cycles a line instead of 187 the last column falls by 6 to 18%.
+
+## On the badge
+
+The first build, without sound, 2026-12-28 (measured there; pictures a second, middle / slowest tenth):
+
+| Level | Start place | Rooms | The simulator had said for the rooms |
+|---|---|---|---|
+| `vol2` | 38 / 32 | 48 / 36 | 46 / 35 |
+| `biolab` | 15 / 15 | 20 / 16 | 26 / 19 |
+
+No lost triangle, no late refresh of the panel in 12,716, vector rows as in C.
+
+**Why `biolab` is slower than the simulator said.** 104 seconds of the log beside the same rooms in the simulator give the prices with both cores at work: 379 cycles for a line of
+data from PSRAM and **1872 for a line of code from flash** (fitted, 1.8 ms error), where the simulator took 187 for both. A picture needs about 1000 lines of code in `vol2` and 1500
+in `biolab`: 5 and 8 ms of waiting. The rest is work that nobody sees, below.
+
+**Why a triangle cost 19 us there against 9 in `vol2`.** The engine sends whole rooms through every door. In `biolab` 18,000 corners a picture were moved, lit and
+projected for 1100 triangles on the screen; in `vol2` 2000 for 500 (measured on the PC). Not the textures, and not triangles that are cut late.
+
+What was done, each step compared by the sum of all 13,154 pictures of a walk through the 32 missions, with no difference:
+
+| Simulator, `biolab`, middle of the rooms | Before | After |
+|---|---|---|
+| Triangles: boxes around pieces of 16, a corner is projected when a triangle needs it | 15.5 ms | 7.9 ms |
+| Game: a model outside the view gets no light, colours are put back only where a light was | 12.2 ms | 8.7 ms |
+| Code of a flight in PSRAM (0.6 MB) | | not in the simulator; about 6 ms by the fitted price |
+
+With the fitted prices, which give the first build's numbers back (48 / 37 and 19 / 15), the new build comes to **54 / 41 in `vol2` and 26 / 19 in `biolab`** without sound. This is
+an estimate until it ran. Drawing the pixels is now the largest part of `biolab`: 53 ms of one core against 24 for all the rest.
+
+**Loading** took 18 s (`vol2`) and 36 s (`biolab`). Both together opened 940 files, 528 of them again (one of them 30 times), and read 11 MB in small pieces (measured on the PC); the processor needs
+under a second for the start. Now the whole folder `data` can be one file, `data.fpk` (`tools/mkpack.py`): one open, reads of whole files into aligned memory, small files stay
+in memory for a while. That should be a few seconds a level (guess, from 6 to 10 MB a second that other ports measured).
+
+## Sound
+
+Effects are made (`port/f_sound.c`): volume, pan and pitch, the 16 loudest are heard, others go on silently. Files are read by another task, so a new sound starts some
+milliseconds late and the game does not wait.
+
+- Time, in the simulator with its cache misses: 1.4% of one core in `vol2` (2.7% in one block of ten), 3.6% in `biolab` (9.8%). At most 28 sounds at once, 16 heard.
+- Memory: the table above. The limit throws out what was not heard for the longest time (55 files in a walk through all missions).
+- Music: the 18 tracks are Ogg Vorbis, stereo, 44,100 Hz, 192 to 256 kbit/s, 1.9 to 10.5 MB each. stb_vorbis (public domain) needs **5 to 6% of one core and 0.22 MB** (simulator, two tracks). The same
+  music at 22,050 Hz from the converter needs 2.5% and 0.15 MB. Not made yet: both cores are busy for the whole of each picture, in `vol2` as well, so music has no time of its own and
+  takes about 1 picture in 40.
 
 ## Data: Forsaken Remastered from GOG
 
@@ -174,9 +221,9 @@ Menus work with arrows, Enter and Escape alone (measured for the start of a miss
 
 ## Order of work
 
-1. **First playable step**: level 1 (`vol2`) starts by itself at 400x240, both cores draw, no sound, pictures a second in the log. Built, not run on a badge.
-2. USB pad and mouse with Descent 3's layout; the title and the menus. Built with it, tried on the PC with scripts.
-3. Sound: mixer, a limit on what is held in memory. Then music from the Ogg files (new code).
+1. **First playable step**: level 1 (`vol2`) starts by itself at 400x240, both cores draw, pictures a second in the log. Ran on the badge on 2026-12-28.
+2. USB pad and mouse with Descent 3's layout; the title and the menus. The pad works on the badge; the keys were tried on the PC with scripts.
+3. Sound: effects are made, not heard by anybody yet. Then music from the Ogg files, if the badge has the time.
 4. Play tests of all missions.
 5. The enemies and pickups of the N64 levels: first stand-ins, then their own behaviour.
 6. Save files without pointers (issue #333), a play test by a person, the README with the way to GOG and the converter.

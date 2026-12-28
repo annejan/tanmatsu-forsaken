@@ -1,15 +1,19 @@
 # Notes: Forsaken on the Tanmatsu
 
-State on 2026-12-28: a scout on the PC (`SCOUT.md`) and a first build for the badge, which has not run on one.
+State on 2026-12-28: the first build ran on a badge, two missions, without a fault (`SCOUT.md`, "On the badge"). The build after it, with sound, code in PSRAM and the data in one
+file, has not run on one.
 
 ## The build for the badge
 
-- `tools/get_engine.sh`, `git submodule update --init`, `make build` (ESP-IDF 6.0.2, two compiler jobs). No sound yet.
+- `tools/get_engine.sh`, `git submodule update --init`, `make build` (ESP-IDF 6.0.2, two compiler jobs).
 - The port kit is at commit 01adb95, which is on GitHub.
-- The game's folder on the card is `/forsaken`, with `data` from `tools/mkdata.py`. The app makes `configs`, `pilots`, `savegame`, `scripts` and `logs`.
+- The game's folder on the card is `/forsaken`, with `data.fpk`: `python3 tools/mkpack.py <folder of tools/mkdata.py> data.fpk [levels...]`, 144 MB for all missions. With that file the
+  folder `data` is not read at all. Without it, `data` from `tools/mkdata.py` works as before, only slowly. The app makes `configs`, `pilots`, `savegame`, `scripts` and `logs`.
 - Without the game's files the app says what is missing, where it goes and where the game is on sale (`port/app/f_app.c`, files_there()).
 - `run.txt` in that folder starts missions by itself (`port/run.c`). The log is `forsaken-log.txt`: every second the pictures a second with the time of
   the game, the triangles, the bands on each core, the wait and the panel; every 10 s the free memory and the panel's late refreshes.
+- Sound starts at the launcher's volume, one for the speaker and one for headphones; the volume keys change it by 5 for this run only. On the speaker both sides are mixed to one.
+- The code of a flight and the rasteriser run from PSRAM (`main/psram_code`). A function there must not run before the app's first constructor; menus, files and `port/app` stay in flash.
 - The free memory is never asked by a walk through the heap: that made blue flashes in Descent 3.
 
 ## The badge's files on the PC
@@ -21,6 +25,13 @@ mouse, also taps shorter than a picture, and writes pictures. Tried in this way 
 - a changed setting in the menus, and the same pilot's file after a second start;
 - save, end, start, load (pad only);
 - all rooms of the 32 missions with address checks: no address error; three places take the address of element -1 of a table and do not use it.
+
+`PORT_SUMS=<file>` writes a sum of each picture: a run is the same twice, so a change that must not be seen can be proven on all missions (`run.txt` with `level all`). `PORT_WAV=<file>`
+keeps the sound. `OUT=<folder> tests/run.sh` tests the mixer and `data.fpk` without the game.
+
+## What a line of code costs
+
+Fitted on the log of the first run (`SCOUT.md`, "On the badge"): with both cores at work, 1872 cycles for a line of 128 bytes of code from flash and 379 for a line of data from PSRAM.
 
 ## Missions that may have no reachable end
 
@@ -55,7 +66,10 @@ An enemy that the engine lacks fires a trigger when it dies: `starship`, `muniti
   the shoulders roll, the d-pad slides, a press on a stick takes the next weapon.
 - GodMode gives all weapons, whose orbs stand before the picture; `run.c` turns that gift off for its measurements.
 - What the badge has not is out of the menus (`FORSAKEN_PORT` in `title.c`): "death match" is an empty disc that the cursor skips; the screen modes, full screen, vertical sync, 3D glasses, the list of joysticks, and the developers' save and debug menus are gone.
-- The font of Remastered's data hangs letters below the point where the engine wants their lower edge; `InitFont()` moves them up. Boxes, bars and the cursor of text fit since then.
+- The menus' letters are drawn by `tools/mkdata.py`, because Remastered has no such font. The engine wants their lower edge: the font carries that offset. (An earlier note here gave Remastered the blame; the fault was the converter's.)
+- A sound's number has up to 16 variants, but the engine kept one sample for each number: the first variant that was loaded played for all. The port keeps samples by file.
+- `textures\dummy` is a helper of the level editor and in no edition's data: harmless. `mushroom` is there as `sprites/MUSHROOM.png`; the ring of a large explosion (`shockwave.mx`) asks for it, and the converter now gives it that page. If its
+  part of the page is the right one has not been looked at. `Enemies.txt` is there as `defs/enemies.txt`, in Remastered's own form, which this engine cannot read; the engine has its values built in, and they were not compared.
 - Not compared: the course of a game with single precision against the original one.
 
 ## Lessons for the skill
@@ -77,5 +91,12 @@ An enemy that the engine lacks fires a trigger when it dies: `starship`, `muniti
 - A list of triangles copied from a sibling can be too short: 2600 were enough for Descent 3, a view here gives up to 9200. Count what is lost and print it. Source: `components/forsaken/port/draw.c`, `run.c`. Badge: no. Belongs: display.md.
 - A tour that puts the player in the middle of each room must ask the engine if that point is inside the walls. A bike outside sees every room: 6479 triangles instead of 3187, and a slowest tenth of 4 pictures a second instead of 19. Source: `components/forsaken/port/run.c`, views(); SCOUT.md "Speed". Badge: no. Belongs: choosing.md.
 - Price larger textures before you cut them: 256x256 against 128x128 cost 1% of a picture and 2.1 to 2.5 MB. Source: `tools/rvport.sh` with `DEFS=-DTEX_HALF`. Badge: no. Belongs: display.md.
-- When a box, a bar and a cursor all stand one line off the text, the text is wrong and not the three others. Source: `patches/engine.patch`, `title.c` InitFont(). Badge: no. Belongs: display.md.
+- When a box, a bar and a cursor all stand one line off the text, the text is wrong and not the three others. Look first at what your own converter made: here it drew the font with an offset of 0. Source: `tools/mkdata.py`, font(). Badge: no. Belongs: display.md.
+- Fit the simulator's prices to the first log of the badge: the same tour in both, one line a second, least squares on lines of data and lines of code. It gave 379 and 1872 cycles where 187 was assumed for both, and named code in flash as 5 to 8 ms of a picture. Source: `work/slot-result` log of 2026-12-28, SCOUT.md "On the badge". Badge: yes, the log. Belongs: diagnostics.md, choosing.md.
+- An engine that sends whole rooms through each door spends its time on corners outside the view. Cut each object in pieces of 16 triangles with a box, made once when nobody moves its vertices, and project a corner only when a triangle needs it: 15.5 to 7.9 ms in the simulator, all pictures the same. Source: `components/forsaken/port/render.c`, make_boxes(), draw_piece(). Badge: no. Belongs: symptoms/6-slow.md.
+- Prove an optimisation of a renderer on all levels: a sum of every picture of a scripted walk, before and after. 13,154 pictures take 10 s on the PC. Source: `host/port/host.c`, PORT_SUMS. Badge: no. Belongs: scaffold.md.
+- A stop-gap for a slow load is to look at what is opened twice: 940 opens for 412 files in two levels. Source: SCOUT.md "On the badge"; `components/forsaken/port/f_pack.c`. Badge: no. Belongs: storage-memory.md.
+- An engine may ask for 1500 file names at each level start only to count variants of sounds. Answer from a list in memory. Source: `components/forsaken/port/f_sound.c`, f_sound_there(). Badge: no. Belongs: audio.md, storage-memory.md.
+- ESP-IDF 6 declares `funopen()` of its picolibc with `int (*)(void*, char*, int)`, not as picolibc's own header has it. Source: `components/forsaken/port/f_pack.c`. Badge: no, build only. Belongs: scaffold/toolchain.md.
+- An address checker at the end of a test can swallow the test's own last line on stdout: write failures to stderr. Source: `tests/`. Badge: no. Belongs: diagnostics.md.
 - AddressSanitizer stops at its first error by default. With `halt_on_error=0` and `-fsanitize=undefined` beside it, the write to ship 255 came out. Source: `host/port/build.sh`, `patches/engine.patch` (`primary.c`). Badge: no. Belongs: scaffold.md.

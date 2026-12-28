@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "../components/forsaken/port/f_sound.c"
+FILE* f_pack_open(const char* path, const char* mode) { return fopen(path, mode); }
 
 int                    sound_minimum_volume;
 static pthread_mutex_t mutex;
@@ -24,7 +25,7 @@ void*    f_host_fast_memory(size_t n) { return calloc(1, n); }
 void     f_host_memory(f_memory_t* m) { memset(m, 0, sizeof(*m)); }
 void     f_log(const char* format, ...) {}
 char*    convert_path(char* s) { return s; }
-#define CHECK(x) ((x) ? (void)0 : (printf("FAIL line %d: %s\n", __LINE__, #x), abort()))
+#define CHECK(x) ((x) ? (void)0 : (fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x), abort()))
 void f_host_sound_lock(bool on) { CHECK((on ? pthread_mutex_lock(&mutex) : pthread_mutex_unlock(&mutex)) == 0); }
 void f_host_sound_work(void (*work)(void)) { work_now = work; sem_post(&files); }
 static void* speaker_main(void* a) { int16_t out[1024]; while (!over) speaker(out, 512); return a; }

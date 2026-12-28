@@ -93,7 +93,8 @@ bool FSClearBlack(void) { return true; }  // every picture starts black
 bool FSClearDepth(XYRECT* r) { draw_clear_depth(); return true; }
 
 // ---- Buffers ----
-#define MAKE(name, field, type, size) bool name(RENDEROBJECT* o, int k) { o->field = calloc(k + !k, size); return o->field != NULL; }
+static void moved(RENDEROBJECT* o) { o->still = 0; }
+#define MAKE(name, field, type, size) bool name(RENDEROBJECT* o, int k) { o->field = calloc(k + !k, size); o->boxes = NULL; o->still = 0; o->plain = false; return o->field != NULL; }
 MAKE(FSCreateVertexBuffer, lpVertexBuffer, LVERTEX, sizeof(LVERTEX))
 MAKE(FSCreateDynamicVertexBuffer, lpVertexBuffer, LVERTEX, sizeof(LVERTEX))
 MAKE(FSCreateDynamic2dVertexBuffer, lpVertexBuffer, TLVERTEX, sizeof(TLVERTEX))
@@ -104,15 +105,17 @@ bool FSCreateDynamicNormalBuffer(RENDEROBJECT* o, int k) { return FSCreateNormal
 // The number is of indices; the engine's own back ends take it for triangles and allocate three times as much
 MAKE(FSCreateIndexBuffer, lpIndexBuffer, WORD, sizeof(WORD))
 MAKE(FSCreateDynamicIndexBuffer, lpIndexBuffer, WORD, sizeof(WORD))
-bool FSLockIndexBuffer(RENDEROBJECT* o, WORD** p) { *p = o->lpIndexBuffer; return true; }
-bool FSLockVertexBuffer(RENDEROBJECT* o, LVERTEX** p) { *p = o->lpVertexBuffer; return true; }
+bool FSLockIndexBuffer(RENDEROBJECT* o, WORD** p) { moved(o); *p = o->lpIndexBuffer; return true; }
+bool FSLockVertexBuffer(RENDEROBJECT* o, LVERTEX** p) { moved(o); o->plain = false; *p = o->lpVertexBuffer; return true; }
+bool FSLockColours(RENDEROBJECT* o, LVERTEX** p) { *p = o->lpVertexBuffer; return true; }
 bool FSLockNormalBuffer(RENDEROBJECT* o, NORMAL** p) { *p = normals; return true; }
 bool FSLockPretransformedVertexBuffer(RENDEROBJECT* o, TLVERTEX** p) { *p = o->lpVertexBuffer; return true; }
 bool FSUnlockIndexBuffer(RENDEROBJECT* o) { return true; }
 bool FSUnlockVertexBuffer(RENDEROBJECT* o) { return true; }
 bool FSUnlockNormalBuffer(RENDEROBJECT* o) { return true; }
 void FSReleaseRenderObject(RENDEROBJECT* o) {
-    free(o->lpVertexBuffer); free(o->lpIndexBuffer);
+    free(o->lpVertexBuffer); free(o->lpIndexBuffer); free(o->boxes);
+    o->boxes = NULL; o->still = 0;
     o->lpVertexBuffer = o->lpNormalBuffer = o->lpIndexBuffer = NULL;
     for (int i = 0; i < o->numTextureGroups; ++i) { o->textureGroups[i].numVerts = o->textureGroups[i].startVert = 0; o->textureGroups[i].texture = NULL; }
     o->numTextureGroups = 0;
@@ -155,7 +158,7 @@ bool update_texture_from_file(LPTEXTURE p, const char* name, u_int16_t* w, u_int
 }
 
 // ---- Triangles ----
-typedef struct { float x, y, z, w, u, v, r, g, b; } Vert;       // before the division; colour 0 to 255
+typedef struct { float x, y, z, w, u, v, r, g, b; } Vert;       // before the division; colour 0 to 1
 typedef draw_corner_t Scr;
 static void triangle(const Tex* t, const Scr* a, const Scr* b, const Scr* c) {
     const float area = (b->x - a->x) * (c->y - a->y) - (c->x - a->x) * (b->y - a->y);
@@ -165,56 +168,172 @@ static void triangle(const Tex* t, const Scr* a, const Scr* b, const Scr* c) {
 static void project(const Vert* v, Scr* s) {
     const float q = 1.0f / v->w;
     s->q = q; s->x = vp.X + (v->x * q * 0.5f + 0.5f) * vp.Width; s->y = vp.Y + (0.5f - v->y * q * 0.5f) * vp.Height;
-    s->u = v->u * q; s->v = v->v * q; s->r = v->r; s->g = v->g; s->b = v->b;
+    s->u = v->u; s->v = v->v; s->r = v->r; s->g = v->g; s->b = v->b;
 }
-static uint8_t* outs; static Vert* tv; static Scr* ts; static int room;
-static void need_room(int k) { if (k > room) { room = k + 256; outs = realloc(outs, room); tv = realloc(tv, room * sizeof *tv); ts = realloc(ts, room * sizeof *ts); } }
-
 static void color_of(uint32_t c, float* r, float* g, float* b) {
-    float a = blend ? (c >> 24) * (1 / 255.0f) : 1;
+    const float a = blend ? (c >> 24) * (1 / 65025.0f) : 1 / 255.0f;
     *r = (c >> 16 & 255) * a; *g = (c >> 8 & 255) * a; *b = (c & 255) * a;
+}
+
+// An object is drawn in pieces of a few triangles that follow each other. The engine sends whole rooms, of which a door
+// often shows a corner: a box around each piece says so without a look at its vertices. Boxes are made when an object
+// is drawn a second time and nobody has moved a vertex since the first.
+#ifndef PIECE
+#define PIECE 16           // triangles
+#endif
+#define SPAN  (PIECE * 6)  // vertices, from the lowest to the highest
+typedef struct { float lo[3], hi[3]; int first, vert, span; u_int16_t group, count; } Piece;  // span 0: too far apart, each triangle by itself
+typedef struct { int count; float lo[3], hi[3]; Piece piece[]; } Boxes;
+
+// The piece that begins at p->first
+static void piece(const WORD* idx, int ni, Piece* p) {
+    int lo = 1 << 30, hi = -1, i = p->first;
+    if (!idx) { p->count = ni - i < PIECE * 3 ? (ni - i) / 3 : PIECE; p->vert = i; p->span = p->count * 3; return; }
+    for (; i + 2 < ni && i < p->first + PIECE * 3; i += 3) {
+        int l = lo, h = hi;
+        for (int k = 0; k < 3; ++k) { const int n = idx[i + k]; if (n < l) l = n; if (n > h) h = n; }
+        if (h - l >= SPAN) {
+            if (i == p->first) { p->count = 1; p->vert = p->span = 0; return; }
+            break;
+        }
+        lo = l; hi = h;
+    }
+    p->count = (i - p->first) / 3; p->vert = lo; p->span = hi - lo + 1;
+}
+static int corners_of(const TEXTUREGROUP* g, const WORD* idx) { return idx ? g->numTriangles * 3 : g->numVerts; }
+static void make_boxes(RENDEROBJECT* o) {
+    const WORD* all = o->lpIndexBuffer;
+    int count = 0;
+    free(o->boxes); o->boxes = NULL;
+    for (int pass = 0; pass < 2; ++pass) {
+        Boxes* b = o->boxes;
+        int n = 0;
+        for (int g = 0; g < o->numTextureGroups; ++g) {
+            const TEXTUREGROUP* tg = &o->textureGroups[g];
+            const WORD* idx = all ? all + tg->startIndex : NULL;
+            const LVERTEX* v = (const LVERTEX*)o->lpVertexBuffer + tg->startVert;
+            const int ni = corners_of(tg, idx);
+            Piece p = {.first = 0, .group = g};
+            for (; p.first + 2 < ni; p.first += p.count * 3, ++n) {
+                piece(idx, ni, &p);
+                if (!b) continue;
+                for (int k = 0; k < 3; ++k) { p.lo[k] = 1e30f; p.hi[k] = -1e30f; }
+                for (int i = p.first; i < p.first + p.count * 3; ++i) for (int k = 0; k < 3; ++k) {
+                    const float x = (&v[idx ? idx[i] : i].x)[k];
+                    if (x < p.lo[k]) p.lo[k] = x;
+                    if (x > p.hi[k]) p.hi[k] = x;
+                }
+                for (int k = 0; k < 3; ++k) { if (p.lo[k] < b->lo[k]) b->lo[k] = p.lo[k]; if (p.hi[k] > b->hi[k]) b->hi[k] = p.hi[k]; }
+                b->piece[n] = p;
+            }
+        }
+        if (b) return;
+        count = n;
+        if (!(o->boxes = b = malloc(sizeof(Boxes) + count * sizeof(Piece)))) return;
+        *b = (Boxes){count, {1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}};
+    }
+}
+static float plane[6][4];  // of the view, in the object's own space: a point is outside where x*[0] + y*[1] + z*[2] + [3] < 0
+static void new_mvp(void) {
+    float m[16];
+    mul4(world, view, m); mul4(m, proj, mvp); mvp_old = 0;
+    for (int k = 0; k < 4; ++k) {
+        const float x = mvp[k * 4], y = mvp[k * 4 + 1], z = mvp[k * 4 + 2], w = mvp[k * 4 + 3];
+        plane[0][k] = w + x; plane[1][k] = w - x; plane[2][k] = w + y; plane[3][k] = w - y; plane[4][k] = z; plane[5][k] = w - z;
+    }
+}
+static bool outside(const float* lo, const float* hi) {
+    for (int p = 0; p < 6; ++p) {
+        const float* f = plane[p];  // the corner that is farthest inside; with a little room for rounding
+        const float x = f[0] * (f[0] > 0 ? hi[0] : lo[0]), y = f[1] * (f[1] > 0 ? hi[1] : lo[1]), z = f[2] * (f[2] > 0 ? hi[2] : lo[2]);
+        if (x + y + z + f[3] < -1e-5f * (fabsf(x) + fabsf(y) + fabsf(z) + fabsf(f[3]))) return true;
+    }
+    return false;
+}
+static const Boxes* boxes_of(const RENDEROBJECT* o) { return o->still >= 2 ? o->boxes : NULL; }
+bool FSSeen(RENDEROBJECT* o) {
+    const Boxes* b = boxes_of(o);
+    if (!b) return true;
+    if (mvp_old) new_mvp();
+    return !outside(b->lo, b->hi);
+}
+
+typedef struct { float x, y, z, w; } Clip;
+enum { NEAR = 16, ON_SCREEN = 64 };  // of outs[]: beside the six sides, the corner in ts[] is made
+static uint8_t outs[SPAN]; static Clip tv[SPAN]; static Scr ts[SPAN];
+static void corner(const Clip* p, const LVERTEX* v, Scr* s) {
+    const float q = 1.0f / p->w;
+    s->q = q; s->x = vp.X + (p->x * q * 0.5f + 0.5f) * vp.Width; s->y = vp.Y + (0.5f - p->y * q * 0.5f) * vp.Height;
+    s->u = v->tu; s->v = v->tv; color_of(v->color, &s->r, &s->g, &s->b);
+}
+static void cut_near(const Tex* t, const LVERTEX* v, const int n[3]) {
+    Vert in[3]; Scr out[4]; int k = 0;
+    for (int j = 0; j < 3; ++j) {
+        const Clip* c = &tv[n[j]]; const LVERTEX* a = &v[n[j]];
+        in[j] = (Vert){c->x, c->y, c->z, c->w, a->tu, a->tv}; color_of(a->color, &in[j].r, &in[j].g, &in[j].b);
+    }
+    for (int j = 0; j < 3; ++j) {
+        const Vert *p = &in[j], *q = &in[(j + 1) % 3];
+        if (p->z >= 0) project(p, &out[k++]);
+        if ((p->z >= 0) != (q->z >= 0)) {
+            const float f = p->z / (p->z - q->z); Vert e; const float *pf = &p->x, *qf = &q->x; float* ef = &e.x;
+            for (int l = 0; l < 9; ++l) ef[l] = pf[l] + (qf[l] - pf[l]) * f;
+            if (e.w < 1e-4f) e.w = 1e-4f;
+            project(&e, &out[k++]);
+        }
+    }
+    for (int j = 2; j < k; ++j) triangle(t, &out[0], &out[j - 1], &out[j]);
+}
+static inline int transform(const LVERTEX* v, int i) {
+    const float *m = mvp, x = v->x, y = v->y, z = v->z;
+    const float cx = x * m[0] + y * m[4] + z * m[8] + m[12], cy = x * m[1] + y * m[5] + z * m[9] + m[13];
+    const float cz = x * m[2] + y * m[6] + z * m[10] + m[14], cw = x * m[3] + y * m[7] + z * m[11] + m[15];
+    tv[i] = (Clip){cx, cy, cz, cw};
+    return outs[i] = (cx < -cw) | (cx > cw) << 1 | (cy < -cw) << 2 | (cy > cw) << 3 | (cz < 0) << 4 | (cz > cw) << 5;
+}
+static void one(const Tex* t, const LVERTEX* v, const int n[3]) {
+    const int a = outs[n[0]], b = outs[n[1]], c = outs[n[2]];
+    if (a & b & c & 63) return;
+    if ((a | b | c) & NEAR) { cut_near(t, v, n); return; }
+    if (!(a & b & c & ON_SCREEN)) for (int j = 0; j < 3; ++j) if (!(outs[n[j]] & ON_SCREEN)) { outs[n[j]] |= ON_SCREEN; corner(&tv[n[j]], &v[n[j]], &ts[n[j]]); }
+    triangle(t, &ts[n[0]], &ts[n[1]], &ts[n[2]]);
+}
+static void draw_piece(const Tex* t, const LVERTEX* v, const WORD* idx, const Piece* p) {
+    if (!p->span) {
+        const LVERTEX three[3] = {v[idx[p->first]], v[idx[p->first + 1]], v[idx[p->first + 2]]};
+        for (int k = 0; k < 3; ++k) transform(&three[k], k);
+        one(t, three, (const int[3]){0, 1, 2});
+        return;
+    }
+    int and = 63;
+    v += p->vert;
+    for (int i = 0; i < p->span; ++i) and &= transform(&v[i], i);
+    if (and) return;
+    for (int i = p->first; i < p->first + p->count * 3; i += 3) {
+        const int n[3] = {(idx ? idx[i] : i) - p->vert, (idx ? idx[i + 1] : i + 1) - p->vert, (idx ? idx[i + 2] : i + 2) - p->vert};
+        one(t, v, n);
+    }
 }
 static bool draw_3d(RENDEROBJECT* o) {
     const LVERTEX* all = o->lpVertexBuffer; const WORD* idx = o->lpIndexBuffer;
-    if (mvp_old) { float m[16]; mul4(world, view, m); mul4(m, proj, mvp); mvp_old = 0; }
-    const float* m = mvp;
     if (!all) return true;
+    if (mvp_old) new_mvp();
+    if (o->still < 2 && ++o->still == 2) make_boxes(o);
+    const Boxes* b = boxes_of(o);
+    if (b) {
+        if (outside(b->lo, b->hi)) return true;
+        for (const Piece *p = b->piece, *end = p + b->count; p != end; ++p) {
+            if (outside(p->lo, p->hi)) continue;
+            const TEXTUREGROUP* tg = &o->textureGroups[p->group];
+            draw_piece(tg->texture, all + tg->startVert, idx ? idx + tg->startIndex : NULL, p);
+        }
+        return true;
+    }
     for (int g = 0; g < o->numTextureGroups; ++g) {
         const TEXTUREGROUP* tg = &o->textureGroups[g];
-        const Tex* t = tg->texture; const LVERTEX* v = all + tg->startVert;
-        int nv = tg->numVerts, ni = idx ? tg->numTriangles * 3 : tg->numVerts;
-        if (idx) { nv = 0; for (int i = 0; i < ni; ++i) if (idx[tg->startIndex + i] >= nv) nv = idx[tg->startIndex + i] + 1; }
-        if (ni <= 0) continue;
-        need_room(nv);
-        int and = 63;
-        for (int i = 0; i < nv; ++i) {
-            const float x = v[i].x, y = v[i].y, z = v[i].z;
-            Vert* p = &tv[i];
-            p->x = x * m[0] + y * m[4] + z * m[8] + m[12]; p->y = x * m[1] + y * m[5] + z * m[9] + m[13];
-            p->z = x * m[2] + y * m[6] + z * m[10] + m[14]; p->w = x * m[3] + y * m[7] + z * m[11] + m[15];
-            const int c = (p->x < -p->w) | (p->x > p->w) << 1 | (p->y < -p->w) << 2 | (p->y > p->w) << 3 | (p->z < 0) << 4 | (p->z > p->w) << 5;
-            outs[i] = c; and &= c;
-            p->u = v[i].tu; p->v = v[i].tv; color_of(v[i].color, &p->r, &p->g, &p->b);
-            if (!(c & 16)) project(p, &ts[i]);
-        }
-        if (and) { continue; }
-        for (int i = 0; i + 2 < ni; i += 3) {
-            const int a = idx ? idx[tg->startIndex + i] : i, b = idx ? idx[tg->startIndex + i + 1] : i + 1, c = idx ? idx[tg->startIndex + i + 2] : i + 2;
-            if (outs[a] & outs[b] & outs[c]) { continue; }
-            if (!((outs[a] | outs[b] | outs[c]) & 16)) { triangle(t, &ts[a], &ts[b], &ts[c]); continue; }
-            const Vert* in[3] = {&tv[a], &tv[b], &tv[c]}; Scr out[4]; int k = 0;
-            for (int j = 0; j < 3; ++j) {
-                const Vert *p = in[j], *q = in[(j + 1) % 3];
-                if (p->z >= 0) project(p, &out[k++]);
-                if ((p->z >= 0) != (q->z >= 0)) {
-                    const float f = p->z / (p->z - q->z); Vert e; const float *pf = &p->x, *qf = &q->x; float* ef = &e.x;
-                    for (int l = 0; l < 9; ++l) ef[l] = pf[l] + (qf[l] - pf[l]) * f;
-                    if (e.w < 1e-4f) e.w = 1e-4f;
-                    project(&e, &out[k++]);
-                }
-            }
-            for (int j = 2; j < k; ++j) triangle(t, &out[0], &out[j - 1], &out[j]);
-        }
+        const WORD* k = idx ? idx + tg->startIndex : NULL;
+        const int ni = corners_of(tg, idx);
+        for (Piece p = {.first = 0}; p.first + 2 < ni; p.first += p.count * 3) { piece(k, ni, &p); draw_piece(tg->texture, all + tg->startVert, k, &p); }
     }
     return true;
 }

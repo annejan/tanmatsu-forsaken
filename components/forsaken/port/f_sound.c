@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "f_host.h"
+#include "f_pack.h"
 
 #define VOICES    16
 #define BLOCK     512              // frames at most in one go
@@ -284,7 +285,7 @@ static void make_room(unsigned n) {
 }
 
 static bool read_wav(sound_buffer_t* b) {
-    FILE*    f = fopen(b->path, "rb");
+    FILE*    f = f_pack_open(b->path, "rb");
     uint8_t  h[24];
     unsigned channels = 0, bits = 0, hz = 0, size = 0;
     if (f == NULL) {

@@ -23,6 +23,7 @@
 #include "new3d.h"
 #include "quat.h"
 #include "bsp.h"
+#include "f_pack.h"
 #include "f_sound.h"
 #include "compobjects.h"
 #include "bgobjects.h"
@@ -228,6 +229,10 @@ void run_frame(void) {
         looking   = false;
         f_memory_t m;
         f_host_memory(&m);
+        f_pack_stats_t p;
+        f_pack_stats(&p);
+        f_log("files so far: %u asked for, %u not there, %u reads of %u kB in %u ms", (unsigned)p.opens, (unsigned)p.missing, (unsigned)p.reads,
+              (unsigned)(p.bytes / 1000), (unsigned)(p.read_us / 1000));
         f_log("MISSION %d %s: %d rooms, textures %u kB, PSRAM %u free, lowest %u, internal %u free, lowest %u", LevelNum,
               ShortLevelNames[LevelNum], Mloadheader.num_groups, (unsigned)(tex_bytes / 1000), m.psram, m.psram_lowest, m.internal,
               m.internal_lowest);

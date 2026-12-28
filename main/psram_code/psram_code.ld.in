@@ -1,0 +1,24 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+ * SPDX-License-Identifier: MIT
+ *
+ * The engine without its menus and files, the rasteriser and the C library's mathematics, linked to run from
+ * f_code_area, an array in PSRAM (psram_code.c). The section comes before .flash.text: ESP-IDF links with
+ * --enable-non-contiguous-regions, and the first output section that fits an input section gets it.
+ */
+SECTIONS
+{
+    .f_code f_code_area :
+    {
+        _f_code_start = ABSOLUTE(.);
+        *libforsaken.a:*(EXCLUDE_FILE(*libforsaken.a:title.c.obj *libforsaken.a:networking.c.obj *libforsaken.a:config.c.obj *libforsaken.a:loadsave.c.obj *libforsaken.a:demo.c.obj *libforsaken.a:stats.c.obj *libforsaken.a:f_app.c.obj *libforsaken.a:f_input.c.obj *libforsaken.a:f_refresh.c.obj *libforsaken.a:f_screen.c.obj *libforsaken.a:f_pack.c.obj *libforsaken.a:f_sound.c.obj *libforsaken.a:sdl12.c.obj *libforsaken.a:parts.c.obj *libforsaken.a:run.c.obj *libforsaken.a:file.c.obj *libforsaken.a:util.c.obj) .text EXCLUDE_FILE(*libforsaken.a:title.c.obj *libforsaken.a:networking.c.obj *libforsaken.a:config.c.obj *libforsaken.a:loadsave.c.obj *libforsaken.a:demo.c.obj *libforsaken.a:stats.c.obj *libforsaken.a:f_app.c.obj *libforsaken.a:f_input.c.obj *libforsaken.a:f_refresh.c.obj *libforsaken.a:f_screen.c.obj *libforsaken.a:f_pack.c.obj *libforsaken.a:f_sound.c.obj *libforsaken.a:sdl12.c.obj *libforsaken.a:parts.c.obj *libforsaken.a:run.c.obj *libforsaken.a:file.c.obj *libforsaken.a:util.c.obj) .text.*)
+        *libforsaken.a:*(EXCLUDE_FILE(*libforsaken.a:title.c.obj *libforsaken.a:networking.c.obj *libforsaken.a:config.c.obj *libforsaken.a:loadsave.c.obj *libforsaken.a:demo.c.obj *libforsaken.a:stats.c.obj *libforsaken.a:f_app.c.obj *libforsaken.a:f_input.c.obj *libforsaken.a:f_refresh.c.obj *libforsaken.a:f_screen.c.obj *libforsaken.a:f_pack.c.obj *libforsaken.a:f_sound.c.obj *libforsaken.a:sdl12.c.obj *libforsaken.a:parts.c.obj *libforsaken.a:run.c.obj *libforsaken.a:file.c.obj *libforsaken.a:util.c.obj *libforsaken.a:sfx.c.obj *libforsaken.a:models.c.obj) .rodata EXCLUDE_FILE(*libforsaken.a:title.c.obj *libforsaken.a:networking.c.obj *libforsaken.a:config.c.obj *libforsaken.a:loadsave.c.obj *libforsaken.a:demo.c.obj *libforsaken.a:stats.c.obj *libforsaken.a:f_app.c.obj *libforsaken.a:f_input.c.obj *libforsaken.a:f_refresh.c.obj *libforsaken.a:f_screen.c.obj *libforsaken.a:f_pack.c.obj *libforsaken.a:f_sound.c.obj *libforsaken.a:sdl12.c.obj *libforsaken.a:parts.c.obj *libforsaken.a:run.c.obj *libforsaken.a:file.c.obj *libforsaken.a:util.c.obj *libforsaken.a:sfx.c.obj *libforsaken.a:models.c.obj) .rodata.* EXCLUDE_FILE(*libforsaken.a:title.c.obj *libforsaken.a:networking.c.obj *libforsaken.a:config.c.obj *libforsaken.a:loadsave.c.obj *libforsaken.a:demo.c.obj *libforsaken.a:stats.c.obj *libforsaken.a:f_app.c.obj *libforsaken.a:f_input.c.obj *libforsaken.a:f_refresh.c.obj *libforsaken.a:f_screen.c.obj *libforsaken.a:f_pack.c.obj *libforsaken.a:f_sound.c.obj *libforsaken.a:sdl12.c.obj *libforsaken.a:parts.c.obj *libforsaken.a:run.c.obj *libforsaken.a:file.c.obj *libforsaken.a:util.c.obj *libforsaken.a:sfx.c.obj *libforsaken.a:models.c.obj) .srodata EXCLUDE_FILE(*libforsaken.a:title.c.obj *libforsaken.a:networking.c.obj *libforsaken.a:config.c.obj *libforsaken.a:loadsave.c.obj *libforsaken.a:demo.c.obj *libforsaken.a:stats.c.obj *libforsaken.a:f_app.c.obj *libforsaken.a:f_input.c.obj *libforsaken.a:f_refresh.c.obj *libforsaken.a:f_screen.c.obj *libforsaken.a:f_pack.c.obj *libforsaken.a:f_sound.c.obj *libforsaken.a:sdl12.c.obj *libforsaken.a:parts.c.obj *libforsaken.a:run.c.obj *libforsaken.a:file.c.obj *libforsaken.a:util.c.obj *libforsaken.a:sfx.c.obj *libforsaken.a:models.c.obj) .srodata.*)
+        *libtpk_raster.a:*(.text .text.* .rodata .rodata.* .srodata .srodata.*)
+        *libc.a:libm_*(.text .text.* .rodata .rodata.* .srodata .srodata.*)
+        . = ALIGN(128);
+        _f_code_end = ABSOLUTE(.);
+    }
+}
+INSERT BEFORE .flash.text;
+ASSERT(_f_code_start == f_code_area, "The code is not at f_code_area")
+ASSERT(_f_code_end - _f_code_start <= @F_CODE_KB@ * 1024, "The code does not fit: make F_CODE_KB in main/CMakeLists.txt bigger")
