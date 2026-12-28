@@ -179,7 +179,7 @@ milliseconds late and the game does not wait.
 - Memory: the table above. The limit throws out what was not heard for the longest time (55 files in a walk through all missions).
 - The limiter worked in 929 blocks of the badge's tour. That is right: up to 43 sounds at once in `biolab` (on the PC, the same tour: 951 blocks, 10% quieter on average, 65% once), and without it
   they would crack. It lets go in 0.4 s. The owner of the badge heard nothing wrong.
-- Music: 17 of the 18 tracks have a mission. `tools/mkmusic.py` makes them 22,050 Hz, stereo, 7 to 9 kB a second; stb_vorbis (public domain) decodes them in a task of its own. It needs **5.4% of one core** with
+- Music: 16 of the 18 tracks belong to a level. `tools/mkmusic.py` makes them 22,050 Hz, stereo, 7 to 9 kB a second; stb_vorbis (public domain) decodes them in a task of its own. It needs **5.4% of one core** with
   the badge's fitted prices (4.5% with the simulator's; an earlier test that decoded one file alone gave 2.5%) and 0.33 MB while it plays. Both cores are busy for the whole of each picture, so it costs 3 to 5% of the pictures: about 56 to
   53-55 in `vol2` and 29 to 27-28 in `biolab` (estimate). Off by default.
 

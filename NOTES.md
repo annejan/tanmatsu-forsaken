@@ -12,7 +12,7 @@ State on 2026-12-28: build c742672 ran on a badge, two missions, without a fault
 - Without the game's files the app says what is missing, where it goes and where the game is on sale (`port/app/f_app.c`, files_there()).
 - `run.txt` in that folder starts missions by itself (`port/run.c`). The log is `forsaken-log.txt`: every second the pictures a second with the time of
   the game, the triangles, the bands on each core, the wait and the panel; every 10 s the free memory and the panel's late refreshes.
-- Music: `python3 tools/mkmusic.py <folder with the .ogg files> <mapInfo.txt> music` makes 17 files at 22,050 Hz and `levels.txt`, 27.5 MB. The folder goes beside `data.fpk`. It is off until "music" in the
+- Music: `python3 tools/mkmusic.py <folder with the .ogg files> <mapInfo.txt> music` makes 16 tracks at 22,050 Hz and `levels.txt`, 27.5 MB. The folder goes beside `data.fpk`. It is off until "music" in the
   sound options is above 0 (Enter, left and right, Enter), and needs no memory then. Without the folder the line says "no files".
 - Sound starts at the launcher's volume, one for the speaker and one for headphones; the volume keys change it by 5 for this run only. On the speaker both sides are mixed to one.
 - The code of a flight and the rasteriser run from PSRAM (`main/psram_code`). A function there must not run before the app's first constructor; menus, files and `port/app` stay in flash.
@@ -85,7 +85,7 @@ Nobody has played them to the end. The 19 missions without N64 enemies all come 
 
 Seen by the badge's owner: the text jumps sideways now and then and has odd letters at its ends. The cause is in the original: `strncpy()` puts no end behind a line that fills its 25 places, so whatever
 stood on the stack was printed after it, and the centring counted it. An interrupt writes below the stack pointer, so the letters changed from picture to picture. Shown with the old code: of 187 messages of the
-game 65 moved, by up to 137 pixels, among them all 53 that are longer than a line. The new code moves none, also with four on the screen. The same end was missing in `PlayerMessageQuePrint`, `MessageQuePrintAll`
+game 65 moved, by up to 137 pixels, among them all 53 that are longer than a line. The new code moves none, also with four on the screen. The badge's compiler with imitated interrupts gives the same: the old code moves in 6 of 150 pictures, the new one in none. The same end was missing in `PlayerMessageQuePrint`, `MessageQuePrintAll`
 and `DrawTextItem`; the other uses of `strncpy` end their text or do not reach the screen.
 
 A second fault, which hid text but moved nothing: the two small views (to the rear, and of what a message is about) are drawn over the ends of long lines. The port sets messages between them, breaks lines
