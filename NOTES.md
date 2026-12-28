@@ -1,7 +1,51 @@
 # Notes: Forsaken on the Tanmatsu
 
-State on 2026-12-29: 0.1.0 is prepared. Builds up to 9032019 ran on a badge, nine missions by script and two flown by hand (`README.md`, "State"). The builds after it have three more kinds of enemy, saves of version 7 and
-runs that go on after a crash; the build for the release has no log.
+State on 2026-12-29: 0.1.0 is prepared. Build 4ba67e5 ran 30 missions on a badge by script (next section). Earlier builds were flown by hand, this one by nobody. The build for the release is the same game without a log.
+
+## All missions on the badge
+
+By script, with nobody at the keys: 30 missions with build 4ba67e5 on 2026-12-29, in two runs of 7 and 23 (`run.txt`: `save 3`, `still 6`, `rooms 8`), Volcano and Tloloc Catacombs with 9032019 the day before, without a save. No
+crash, 0 late of 34,932 and 10,884 refreshes, no gap in the music, lowest free PSRAM 6.66 MB. Pictures a second, the middle one / the slowest tenth; seconds for a save and for loading it.
+
+| Mission | Start place | All rooms | Save | Load |
+|---|---|---|---|---|
+| Volcano (`vol2`) | 42 / 40 | 52 / 40 | - | - |
+| Abandoned Subway (`asubchb`) | 48 / 47 | 49 / 40 | 0.6 | 1.9 |
+| Nuclear power station (`nps-sp01`) | 38 / 37 | 44 / 35 | 0.9 | 2.6 |
+| Thermal power station (`thermal`) | 48 / 45 | 52 / 39 | 0.9 | 2.7 |
+| Federal bank vault (`fedbankv`) | 34 / 34 | 35 / 29 | 1.3 | 4.5 |
+| Abandoned Mines (`defend2`) | 34 / 33 | 37 / 29 | 0.7 | 2.9 |
+| Prison ship (`pship`) | 32 / 30 | 47 / 35 | 1.1 | 3.6 |
+| Tolchok Foundry (`stableizers`) | 42 / 41 | 46 / 37 | 0.6 | 8.5 |
+| Old Power Station (`powerdown`) | 30 / 29 | 37 / 32 | 0.8 | 10.5 |
+| Asteroid base (`spc-sp01`) | 34 / 33 | 37 / 30 | 0.7 | 2.8 |
+| Star Ship (`starship`) | 43 / 40 | 48 / 35 | 0.4 | 1.8 |
+| Bio-Sphere (`bio-sphere`) | 41 / 40 | 45 / 36 | 0.8 | 2.7 |
+| Subterranean complex (`nukerf`) | 52 / 51 | 58 / 40 | 0.9 | 2.9 |
+| Battle Base (`battlebase`) | 60 / 58 | 46 / 34 | 0.5 | 2.1 |
+| Capsized ship (`capship`) | 42 / 41 | 53 / 40 | 0.8 | 2.4 |
+| Orbital space station (`space`) | 41 / 40 | 44 / 36 | 1.0 | 3.4 |
+| Shuttle bay (`high`) | 40 / 40 | 40 / 32 | 0.7 | 2.6 |
+| Military base (`military`) | 44 / 43 | 41 / 34 | 1.1 | 4.3 |
+| Munitions Facility (`munitions`) | 40 / 40 | 58 / 46 | 0.4 | 2.8 |
+| Bio-Lab (`biolab`) | 23 / 22 | 26 / 21 | 0.7 | 3.3 |
+| Ramqan's Lair (`ramqan`) | 31 / 30 | 48 / 37 | 0.6 | 13.0 |
+| Tloloc Catacombs (`temple`) | 29 / 26 | 40 / 33 | - | - |
+| Tloloc Temple (`azt-sp01`) | 33 / 32 | 30 / 23 | 1.0 | 4.8 |
+| Ancient temple (`azchb`) | 58 / 56 | 58 / 42 | 0.7 | 2.9 |
+| Nuke 64 (`nuken64`) | 55 / 53 | 56 / 47 | 0.4 | 2.7 |
+| Ship 64 (`shipn64`) | 40 / 39 | 58 / 45 | 0.4 | 1.8 |
+| Aztec 64 (`aztec64`) | 45 / 43 | 60 / 46 | 0.4 | 1.6 |
+| Blackhole (`blackhole`) | 70 / 68 | 62 / 38 | 0.4 | 1.9 |
+| Power Core Station (`genstation`) | 39 / 37 | 55 / 45 | 0.5 | 3.6 |
+| Tube 64 (`tuben64`) | 34 / 32 | 35 / 21 | 0.4 | 2.1 |
+| Fishy (`fishy`) | 32 / 32 | 29 / 22 | 1.0 | 4.1 |
+| The Pit (`final`) | 49 / 48 | 60 / 35 | 0.3 | 1.9 |
+
+**Why three missions load slowly** (`powerdown`, `stableizers`, `ramqan`; for 0.1.1). It is not the card: the log has one step of 6.6 s in `stableizers` and 11.0 s in `ramqan` without a picture, after the files, and the start of the mission has the
+same step as the load of a save. The time goes into the network of the enemies' ways: `SetNetworkDistance()` in `node.c` looks for the shortest way between all places by walking every way again and again (`NodeRecurse()`), which grows
+steeply where the ways have many loops. `Nodeload()` alone takes 261 ms in `ramqan`, 284 in `powerdown` and 148 in `stableizers` on a PC, and 3 to 13 ms in `aztec64`, `biolab` and `azt-sp01`, whose files are of like size or larger (measured).
+Dijkstra's way from each place would give the same distances in a few milliseconds (not tried). The files themselves do not change, so the table could also be kept on the card.
 
 ## The build for the badge
 
@@ -108,7 +152,7 @@ and a watchdog that is too short. The run found a crash of the original: a save 
 ## Known warts
 
 - A mission is chosen by its place in the list of those that are on the card, so a card with a few missions has other numbers.
-- A saved game is 0.25 to 1.3 MB, 80 to 90% of it zeros (runs of them could be left out). The card takes 0.3 to 0.4 MB a second (other ports), so a save should stop the game for 1 to 4 seconds; the log says how long it took. Not measured on the badge.
+- A saved game is 0.25 to 1.3 MB, 80 to 90% of it zeros (runs of them could be left out). Saving stops the game for 0.3 to 1.3 s (30 missions, measured on the badge).
 - Music goes down together with everything else when the limiter works.
 - A new gamma setting only shows in textures that are loaded after it: from the next mission on.
 - Most walls with a few black dots go through the slower path for textures with holes (SCOUT.md, "Speed").
@@ -212,3 +256,5 @@ at words and keeps a message where it is as long as it lives; the original puts 
   `main/main.c`. Badge: no. Belongs: diagnostics.md, scaffold.
 - Give a converter for players one command, and run it once from an empty folder with the shop's own file. That found a font at a path of one PC, and names cut at "/" that would have left out every file on Windows. A test
   without Windows: the same program with `os.sep` and `os.path.relpath()` giving backslashes, and the same bytes come out. Source: `tools/mkcard.py`, `tools/mkdata.py`. Badge: no. Belongs: release.md.
+- A step that takes seconds on the badge and nothing on the PC: time the same function in a slow and a quick mission, not against a feeling. 0.26 s against 0.003 s on the PC showed an all-pairs search that was 11 s on the
+  badge. Source: `work/engine/node.c`, `SetNetworkDistance()`; this file, "All missions on the badge". Badge: yes (the 11 s). Belongs: diagnostics.md.

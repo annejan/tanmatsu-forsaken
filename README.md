@@ -12,30 +12,30 @@ You need your own copy of the game, *Forsaken Remastered* from
 
 Version 0.1.0: single player, all 32 missions of Forsaken Remastered, with sound, music and saved games. What was tested, and how:
 
-- **By hand on the badge**, by its owner, with builds from before the last changes: the menus with keys and gamepad, about two
-  minutes in Volcano and 71 seconds in Bio-Lab with a USB gamepad, with sound: "very playable".
-- **By script on the badge**: nine missions with an earlier build, the table below.
+- **Nobody has played this version by hand.** Earlier builds were, by the badge's owner on 28 December 2026: the menus with keys and gamepad,
+  about two minutes in Volcano and, with build 9032019, 71 seconds in Bio-Lab, with a USB gamepad and with sound: "very playable".
+- **By script on the badge, 29 December 2026** (build 4ba67e5, the same game with a log): 30 of the 32 missions. All 30 started, saved, loaded that save,
+  showed all their rooms and left. No crash, no late refresh of the panel in 45,816, no gap in the music, never less than 6.6 MB of memory free.
+- **By script on the badge, the day before** (build 9032019): nine missions, among them the two that are not in those 30, Volcano and
+  Tloloc Catacombs. That run did not save, so saving and loading in these two was tried on a PC only.
 - **By script on a PC**: all 32 missions start, save, load that save, show all their rooms and leave, also with address checks.
 - **Nobody has played a mission to its end by hand yet.** That each mission can be ended was computed from the triggers, doors and
   enemies in its files. In the nine missions that this port had to repair for it, a test on the PC that kills the enemies
   one by one reached the end.
 - **The boss of Ramqan's Lair and the Ghosts and shield turrets were only met by scripts.** How hard they are for a player is not known.
 
-Pictures a second on the badge, by script, build 9032019 of 28 December 2026 (the middle one / the slowest tenth):
+Pictures a second on the badge, by script (the middle one / the slowest tenth), in the first mission and in the five that are slowest in their rooms:
 
 | Mission | Start place | All rooms |
 |---|---|---|
-| Volcano (the first) | 42 / 40 | 52 / 40 |
-| Old Power Station | 28 / 27 | 39 / 32 |
-| Bio-Lab (the heaviest of these) | 21 / 20 | 27 / 22 |
-| Tloloc Catacombs | 29 / 27 | 40 / 33 |
-| Nuke 64 | 55 / 51 | 56 / 48 |
-| Ship 64 | 39 / 37 | 56 / 43 |
-| Aztec 64 | 47 / 47 | 58 / 45 |
-| Power Core Station | 33 / 31 | 56 / 45 |
-| Tube 64 | 33 / 32 | 35 / 21 |
+| Volcano | 42 / 40 | 52 / 40 |
+| Tube 64 | 34 / 32 | 35 / 21 |
+| Bio-Lab | 23 / 22 | 26 / 21 |
+| Fishy | 32 / 32 | 29 / 22 |
+| Tloloc Temple | 33 / 32 | 30 / 23 |
+| Abandoned Mines | 34 / 33 | 37 / 29 |
 
-By hand Bio-Lab ran at 25 / 20.
+Volcano is from build 9032019, the others are from 4ba67e5. In the rooms the 30 missions run at 26 to 62, in the slowest tenth at 21 to 47. `NOTES.md` has the table of all 32.
 
 ## What is missing, and known faults
 
@@ -56,6 +56,8 @@ By hand Bio-Lab ran at 25 / 20.
 - The four missions with "64" in their names end three seconds after the last enemy. That rule was inferred from the files.
 - No multiplayer, no bots, no films.
 - The game was played with one kind of USB gamepad (Google Stadia). A USB mouse was tried on the PC only, with made-up input.
+- **Loading a saved game is slow in three missions:** 13 seconds in Ramqan's Lair, 10.5 in Old Power Station and 8.5 in Tolchok Foundry, and 1.6 to 4.8 in the
+  others. Starting these three takes as much longer. The picture stands still for that time.
 - The gamma setting shows from the next mission on.
 - A saved game of another version of the engine is refused; its line says "too old to load".
 
@@ -117,7 +119,8 @@ All of them can be changed in the game: Set Up Biker, or F1 in flight. Menus wor
 
 "Show Frame Rate" is in the options. **Music is off at first:** Options, Sound FX and Music, then "music": Enter, left and right, Enter.
 
-**Saving:** Esc, Save Game, or F4, in one of 16 places. The files are in `/sd/forsaken/savegame`, 0.25 to 1.3 MB each.
+**Saving:** Esc, Save Game, or F4, in one of 16 places. The files are in `/sd/forsaken/savegame`, 0.25 to 1.3 MB each. Saving
+took 0.3 to 1.3 seconds.
 
 ## Build
 
