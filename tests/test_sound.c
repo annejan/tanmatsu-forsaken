@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "../components/forsaken/port/f_sound.c"
+void f_music_mix(int32_t* sum, int frames, unsigned rate) {}
 FILE* f_pack_open(const char* path, const char* mode) { return fopen(path, mode); }
 
 int             sound_minimum_volume;

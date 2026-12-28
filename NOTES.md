@@ -1,7 +1,7 @@
 # Notes: Forsaken on the Tanmatsu
 
-State on 2026-12-28: the first build ran on a badge, two missions, without a fault (`SCOUT.md`, "On the badge"). The build after it (fded8fe), with sound, code in PSRAM and the data in one
-file, stopped 0.5 s after the start: the game's task has its stack in PSRAM and read the launcher's volume from NVS. `app_main` reads it now. The build with that change has not run on a badge.
+State on 2026-12-28: build c742672 ran on a badge, two missions, without a fault and with sound (`SCOUT.md`, "On the badge"). The build after it has messages that stand still, music
+(off at first), saves in large pieces and small repairs in the menus. That one has not run on a badge.
 
 ## The build for the badge
 
@@ -12,6 +12,8 @@ file, stopped 0.5 s after the start: the game's task has its stack in PSRAM and 
 - Without the game's files the app says what is missing, where it goes and where the game is on sale (`port/app/f_app.c`, files_there()).
 - `run.txt` in that folder starts missions by itself (`port/run.c`). The log is `forsaken-log.txt`: every second the pictures a second with the time of
   the game, the triangles, the bands on each core, the wait and the panel; every 10 s the free memory and the panel's late refreshes.
+- Music: `python3 tools/mkmusic.py <folder with the .ogg files> <mapInfo.txt> music` makes 17 files at 22,050 Hz and `levels.txt`, 27.5 MB. The folder goes beside `data.fpk`. It is off until "music" in the
+  sound options is above 0 (Enter, left and right, Enter), and needs no memory then. Without the folder the line says "no files".
 - Sound starts at the launcher's volume, one for the speaker and one for headphones; the volume keys change it by 5 for this run only. On the speaker both sides are mixed to one.
 - The code of a flight and the rasteriser run from PSRAM (`main/psram_code`). A function there must not run before the app's first constructor; menus, files and `port/app` stay in flash.
 - The game's task must not read or write the flash chip (NVS, `esp_partition_*`, `esp_flash_*`): its stack is in PSRAM. `tools/check-flash-calls.py` follows the calls from `game_main`
@@ -25,7 +27,10 @@ mouse, also taps shorter than a picture, and writes pictures. Tried in this way 
 
 - from the title to flight, the menu in flight and back; also with a pilot's file from the run before;
 - a changed setting in the menus, and the same pilot's file after a second start;
-- save, end, start, load (pad only);
+- save, end, start, load;
+- save, load and save again in all 32 missions, half of them by keys and half by a pad, with address checks;
+- 290 random walks of 200 to 400 steps through the menus, by arrows, Enter and Escape alone or by the pad alone: 38 menus, the same lines reached by keys and by pad (the last ten of "Visuals" with the pad in a run of their own), no crash, and Escape or B always led
+  out to the title or to the flight. `menus` in `run.txt` writes each menu and line in the log;
 - all rooms of the 32 missions with address checks: no address error; three places take the address of element -1 of a table and do not use it.
 
 `PORT_SUMS=<file>` writes a sum of each picture: a run is the same twice, so a change that must not be seen can be proven on all missions (`run.txt` with `level all`). `PORT_WAV=<file>`
@@ -35,14 +40,32 @@ keeps the sound. `OUT=<folder> tests/run.sh` tests the mixer and `data.fpk` with
 
 Fitted on the log of the first run (`SCOUT.md`, "On the badge"): with both cores at work, 1872 cycles for a line of 128 bytes of code from flash and 379 for a line of data from PSRAM.
 
-## Missions that may have no reachable end
+## Missions without a reachable end
 
-An enemy that the engine lacks fires a trigger when it dies: `starship`, `munitions`, `biolab`, `ramqan`, `temple`, `shipn64`, `aztec64`, `blackhole`, `genstation`,
-`tuben64`. `defend2`, `powerdown` and `nuken64` only lack some enemies. All stay in the game; stand-ins come later.
+Computed on 2026-12-28 from each mission's triggers, doors, enemies, pickups and the ways between its rooms (all 32 missions; everything that is there counts as reachable for a player).
+Nobody has played them to the end. The 19 missions without N64 enemies all come out with an end, and so do `defend2`, `starship`, `munitions` and `biolab`. **Nine have none:**
+
+| Mission | What is missing | Smallest repair |
+|---|---|---|
+| `powerdown` | nothing by itself: the wrong enemies wake (below) | slots |
+| `temple` | the same: lift 7 waits for four enemies that never wake; 24 of 51 rooms are open. Its boss Maldroid (104) only switches an area off | slots |
+| `ramqan` | slots, and the boss Ramqan (102, his death moves object 19) and four shield turrets (103, their death gives pickup 10) | slots, stand-ins |
+| `blackhole` | nine Ghosts (108) that count among the kills that bring out the parts of the gun; the last part ends the mission. The parts (102 to 105) are there as ammunition and keep their triggers | slots, stand-ins |
+| `nuken64`, `shipn64`, `aztec64`, `tuben64` | nothing sets LEVEL_END. They set a variable NME_COUNT, a name that Remastered's program knows beside LEVEL_END: by the missions' texts, the end comes when all enemies are dead (inferred) | slots, that rule, stand-ins or not counting the missing |
+| `genstation` | event 28, when four cores are done: surely "mission complete" (inferred). Events 29 and 30 mark the core at work | slots, event 28 |
+
+- **Slots.** The engine leaves an unknown enemy out, and each later one moves up a place. Events name enemies by place, so they wake a wrong one or none: 98 of 105 such events in `biolab`, 118 of 134 in
+  `powerdown`, 96 of 107 in `genstation`, 47 of 75 in `temple`, 18 of 22 in `blackhole`, 19 of 31 in `shipn64`, 14 of 68 in `ramqan`, 11 of 37 in `tuben64`, 0 to 4 in the others. Repair: keep the place empty, about ten lines in `LoadEnemies`. It changes what a saved game of these
+  missions means. This is the first thing to do, and it also helps the missions that have an end: in `biolab` 43 enemies never wake now, 6 after it.
+- **Stand-ins.** An enemy of the engine in the place of each N64 one, with the same trigger: nine kinds, which need a size and a strength (`defs/n64Enemies.txt` has Remastered's).
+  Their own models are `.cob` and `.mx` files that the engine can read (not tried); their own behaviour is much more work.
+- **Events 25 to 30** do nothing in this engine and are harmless. 27 changes how an enemy behaves, 25 and 26 switch something on and off (not known what).
 
 ## Known warts
 
 - A mission is chosen by its place in the list of those that are on the card, so a card with a few missions has other numbers.
+- A saved game is 0.25 to 1.3 MB, 80 to 90% of it zeros (runs of them could be left out). The card takes 0.3 to 0.4 MB a second (other ports), so a save should stop the game for 1 to 4 seconds; the log says how long it took. Not measured on the badge.
+- Music goes down together with everything else when the limiter works.
 - A new gamma setting only shows in textures that are loaded after it: from the next mission on.
 - Most walls with a few black dots go through the slower path for textures with holes (SCOUT.md, "Speed").
 
@@ -57,6 +80,16 @@ An enemy that the engine lacks fires a trigger when it dies: `starship`, `muniti
    `HOST_SAVE=n`, `HOST_HEAP=1`, `HOST_SNDLOG=1`, `HOST_ENDS=1` (how far each loader read).
 5. `tools/rvbuild.sh`: the same with the badge's compiler, for the simulator of tanmatsu-lba2. `DEFS=-DFLOAT_MATH` maps the mathematics to single precision.
    `tools/rvsum.py` prices the result.
+
+## The messages at the top
+
+Seen by the badge's owner: the text jumps sideways now and then and has odd letters at its ends. The cause is in the original: `strncpy()` puts no end behind a line that fills its 25 places, so whatever
+stood on the stack was printed after it, and the centring counted it. An interrupt writes below the stack pointer, so the letters changed from picture to picture. Shown with the old code: of 187 messages of the
+game 65 moved, by up to 137 pixels, among them all 53 that are longer than a line. The new code moves none, also with four on the screen. The same end was missing in `PlayerMessageQuePrint`, `MessageQuePrintAll`
+and `DrawTextItem`; the other uses of `strncpy` end their text or do not reach the screen.
+
+A second fault, which hid text but moved nothing: the two small views (to the rear, and of what a message is about) are drawn over the ends of long lines. The port sets messages between them, breaks lines
+at words and keeps a message where it is as long as it lives; the original puts new ones on top and pushes the others down.
 
 ## Facts for the port
 
@@ -104,7 +137,19 @@ An enemy that the engine lacks fires a trigger when it dies: `starship`, `muniti
 - AddressSanitizer stops at its first error by default. With `halt_on_error=0` and `-fsanitize=undefined` beside it, the write to ship 255 came out. Source: `host/port/build.sh`, `patches/engine.patch` (`primary.c`). Badge: no. Belongs: scaffold.md.
 - A task with its stack in PSRAM must not call NVS, nor anything else that sends a command to the flash chip: the cache is off in that time, and ESP-IDF stops with an assert in `cache_utils.c`
   ("Illegal instruction" in the crash record, SP at 0x48...). Plain reads of constants in flash are no such command. The PC build cannot show it. Read the launcher's volume in `app_main`, right after `nvs_flash_init()` and before the display starts, and hand it on. Source: `work/slot-result` crash record of build fded8fe,
-  `components/forsaken/port/app/f_app.c`, f_launcher_volumes(). Badge: yes, the crash; the change has not run there yet. Belongs: storage-memory.md, audio.md, scaffold.
+  `components/forsaken/port/app/f_app.c`, f_launcher_volumes(). Badge: yes, the crash and the repair. Belongs: storage-memory.md, audio.md, scaffold.
 - Such calls can be found on the PC in half a second: read `objdump -d` as a graph of calls, start at the task's function, look for `nvs_*`, `esp_partition_*` and `esp_flash_*`. On the build that crashed it prints
   `game_main > forsaken_main > InitView > InitializeSound > sound_init > f_host_sound > nvs_open`. As a step after the link it stops the build. The same graph shows if IRAM code uses code or static data in PSRAM. Calls through tables of pointers stay unseen.
   Source: `tools/check-flash-calls.py`, `CMakeLists.txt`. Badge: no. Belongs: scaffold, storage-memory.md.
+- `strncpy()` into a stack buffer, then a print that centres by `strlen`: text that jumps sideways with odd letters, only now and then. x86 hid it (a zero stood behind); the badge's compiler in the simulator with
+  an imitated interrupt (a frame of registers written below the stack pointer about every 100,000 instructions) showed it. Quick way on the PC: wrap the print function, fill the stack before each call, and compare the places of the text over
+  a film of all messages. Source: `patches/engine.patch`, `text.c`; NOTES.md "The messages at the top". Badge: the fault was seen there, the repair has not run. Belongs: symptoms.md, diagnostics.md.
+- Variables that are read before they are set: build once with `-ftrivial-auto-var-init=zero` and once with `=pattern` and compare the sums of all pictures. It found a texture path that was never written (139 of
+  13,154 pictures). Source: `patches/engine.patch`, `tload.c`, GetLevelTexturePath. Badge: no. Belongs: diagnostics.md.
+- Test menus with random walks: only the keys (or only the pad's buttons) that the player has, then Escape ten times. Log menu and line; compare what keys and pad reach. 290 walks took minutes.
+  Source: `host/port/host.c`, `menus` in `port/run.c`. Badge: no. Belongs: input.md.
+- ESP-IDF 6.0.2's stdio goes to the file in pieces of 128 bytes (`BUFSIZ` of picolibc). A saved game that is written with many `fwrite()` needs its own buffer: 3100 writes became 25. Source: `components/forsaken/port/f_pack.c`,
+  disk_open(). Badge: no. Belongs: storage-memory.md.
+- When an engine leaves out things that it does not know, keep their place in the table: files name things by number. Source: NOTES.md "Missions without a reachable end". Badge: no. Belongs: choosing.md.
+- Whether a mission can end is a question of data: dump triggers, doors and rooms after loading and compute what can be reached. The levels that are surely good are the test of the method.
+  Source: NOTES.md, the same. Badge: no. Belongs: choosing.md.

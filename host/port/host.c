@@ -5,6 +5,7 @@
 // a script. PORT_SCRIPT=<file> has lines "<picture> <what> <name> [<how many pictures>]":
 //   60 key enter        10 key up 20        60 pad a        60 padtap a, 60 keytap enter (down and up between two pictures)
 //   60 axis rx 30000    60 mouse 10 5       60 shot title   60 power      900 quit
+//   60 film seq 200 (200 pictures in one file, 16 bits a pixel)
 // PORT_MS: milliseconds a picture (40). PORT_DIR: the game's folder.
 #ifndef __riscv
 #include <pthread.h>
@@ -15,6 +16,7 @@
 #include <time.h>
 
 #include "f_host.h"
+#include "f_music.h"
 #include "f_pack.h"
 
 static int      picture;
@@ -150,6 +152,8 @@ static void sound_of_a_picture(void) {
     }
     asked = true;
 #endif
+    while (f_music_step()) {
+    }
     for (left += step_ms * 441 / 10; left >= 512; left -= 512) {
         sound_fill(s, 512);
         if (wav != NULL) {
@@ -173,7 +177,7 @@ typedef struct {
     int  at, count;
     char what[12], name[24];
 } line_t;
-static line_t lines[400];
+static line_t lines[4000];
 static int    line_count;
 static void   read_script(void) {
     static bool done;
@@ -184,7 +188,7 @@ static void   read_script(void) {
     step_ms    = getenv("PORT_MS") ? atoi(getenv("PORT_MS")) : 40;
     FILE* f    = getenv("PORT_SCRIPT") ? fopen(getenv("PORT_SCRIPT"), "r") : NULL;
     char  s[120];
-    while (f != NULL && fgets(s, sizeof(s), f) != NULL && line_count < 400) {
+    while (f != NULL && fgets(s, sizeof(s), f) != NULL && line_count < 4000) {
         line_t* l = &lines[line_count];
         l->count  = 3;
         l->name[0] = 0;
@@ -322,6 +326,15 @@ void f_host_show(const uint16_t* p) {
     picture++;
 #endif
     ms += step_ms;
+    for (int i = 0; i < line_count; i++) {  // film: the pictures from this one on, as they are, one after the other in a file
+        if (!strcmp(lines[i].what, "film") && picture >= lines[i].at && picture < lines[i].at + lines[i].count) {
+            char path[300];
+            snprintf(path, sizeof(path), "%s/%s.film", getenv("PORT_SHOTS") ? getenv("PORT_SHOTS") : ".", lines[i].name);
+            FILE* f = fopen(path, picture == lines[i].at ? "wb" : "ab");
+            fwrite(p, 2, (size_t)W * H, f);
+            fclose(f);
+        }
+    }
     for (int i = 0; i < line_count; i++) {
         if (lines[i].at != picture) {
             continue;
@@ -343,8 +356,33 @@ void f_host_show(const uint16_t* p) {
     }
 }
 
+#ifndef __riscv
+// PORT_INTERRUPTS=<us>: a signal that often, on the game's own stack. As an interrupt on the badge does, it leaves numbers
+// below the stack pointer, so a variable that is read before it is set changes from picture to picture here too.
+#include <signal.h>
+#include <sys/time.h>
+static void interrupt(int n) {
+    volatile unsigned char left[1024];
+    static unsigned        r = 1;
+    for (unsigned i = 0; i < sizeof(left); i++) {
+        left[i] = (unsigned char)((r = r * 1103515245u + 12345u) >> 16);
+    }
+}
+static void interrupts(int us) {
+    struct sigaction a = {.sa_handler = interrupt, .sa_flags = SA_RESTART};
+    struct itimerval t = {{0, us}, {0, us}};
+    sigaction(SIGALRM, &a, NULL);
+    setitimer(ITIMER_REAL, &t, NULL);
+}
+#endif
+
 int main(int argc, char** argv) {
     read_script();
+#ifndef __riscv
+    if (getenv("PORT_INTERRUPTS") != NULL) {
+        interrupts(atoi(getenv("PORT_INTERRUPTS")));
+    }
+#endif
     f_pack_start(f_host_dir());
     const int code = forsaken_main(argc, argv);
     f_host_exit(code);

@@ -17,6 +17,7 @@
 #include "esp_timer.h"
 #include "f_host.h"
 #include "f_pack.h"
+#include "f_music.h"
 #include "f_tanmatsu.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
@@ -239,6 +240,14 @@ static void files_main(void* arg) {
         atomic_load(&files_work)();
     }
 }
+static void music_main(void* arg) {
+    (void)arg;
+    for (;;) {
+        if (!f_music_step()) {
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+    }
+}
 bool f_host_sound(void (*mix)(int16_t* stereo, int frames)) {
     sound_fill = mix;
     sound_lock = xSemaphoreCreateMutex();
@@ -246,6 +255,10 @@ bool f_host_sound(void (*mix)(int16_t* stereo, int frames)) {
     if (sound_lock == NULL || xTaskCreatePinnedToCore(files_main, "f-sounds", 6144, NULL, 5, &files_task, 1) != pdPASS) {
         ESP_LOGE(TAG, "No memory: no sound");
         return false;
+    }
+    // Above the drawing as well: a packet takes about 1 ms, and the music is at most 0.7 s ahead
+    if (xTaskCreatePinnedToCore(music_main, "f-music", 8192, NULL, 5, NULL, 1) != pdPASS) {
+        ESP_LOGE(TAG, "No memory: no music");
     }
     bool in = false;
     bsp_input_read_action(BSP_INPUT_ACTION_TYPE_AUDIO_JACK, &in);

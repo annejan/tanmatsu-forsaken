@@ -21,3 +21,11 @@ for t in test_sound stress_sound; do
   gcc $flags -o "$OUT/$t" "$here/$t.c" -lm -lpthread
   (cd "$OUT" && "./$t")
 done
+if ffmpeg -v error -encoders 2>/dev/null | grep -q libvorbis; then
+  q=$OUT/music; mkdir -p "$q"
+  tone() { ffmpeg -v error -y -f lavfi -i "sine=440:d=$1:r=$2" -af volume=18dB -ac "$3" -c:a libvorbis "$q/$4"; }
+  tone 1 22050 2 track01.ogg; tone 3 44100 1 track02.ogg; head -c 9000 "$q/track02.ogg" > "$q/track03.ogg"; head -c 60000 /dev/urandom > "$q/track04.ogg"
+  printf 'short 1\none 2\ncut 3\nnoise 4\ngone 5\n' > "$q/levels.txt"
+  gcc $flags -w -c -o "$OUT/f_vorbis.o" "$here/../components/forsaken/port/f_vorbis.c"
+  gcc $flags -o "$OUT/stress_music" "$here/stress_music.c" "$OUT/f_vorbis.o" -lm -lpthread && (cd "$OUT" && ./stress_music)
+fi

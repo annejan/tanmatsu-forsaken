@@ -220,10 +220,123 @@ static open_t* load(const entry_t* e) {
     return o;
 }
 
+// ---- Files on the card itself: saved games, pilots, settings ----
+// The badge's stdio goes to the card for each 128 bytes. A saved game has 400 kB: 3100 calls and 780 single sectors.
+#define PIECE (16 * 1024)
+typedef struct {
+    int      fd;
+    bool     writes, bad;
+    uint32_t at, have;  // in the piece; for a file that is written at is the end
+    uint8_t* piece;
+    uint32_t bytes;
+    int64_t  since;
+} disk_t;
+static bool disk_out(disk_t* d) {
+    for (uint32_t done = 0; done < d->at && !d->bad;) {
+        const int n = write(d->fd, d->piece + done, d->at - done);
+        d->bad      = n <= 0;
+        done       += d->bad ? 0 : (uint32_t)n;
+    }
+    d->bytes += d->at;
+    d->at     = 0;
+    return !d->bad;
+}
+#ifdef __linux__
+static ssize_t disk_write(void* c, const char* from, size_t n) {
+#else
+static int disk_write(void* c, const char* from, int n) {
+#endif
+    disk_t* d = c;
+    for (uint32_t done = 0; done < (uint32_t)n;) {
+        const uint32_t room = PIECE - d->at, k = (uint32_t)n - done < room ? (uint32_t)n - done : room;
+        memcpy(d->piece + d->at, from + done, k);
+        d->at += k;
+        done  += k;
+        if (d->at == PIECE && !disk_out(d)) {
+            return -1;
+        }
+    }
+    return n;
+}
+#ifdef __linux__
+static ssize_t disk_read(void* c, char* to, size_t n) {
+#else
+static int disk_read(void* c, char* to, int n) {
+#endif
+    disk_t* d = c;
+    if (d->at == d->have) {
+        const int got = read(d->fd, d->piece, PIECE);
+        if (got < 0) {
+            return -1;
+        }
+        d->at = 0, d->have = (uint32_t)got;
+    }
+    const uint32_t left = d->have - d->at;
+    n                   = (uint32_t)n < left ? n : left;
+    memcpy(to, d->piece + d->at, n);
+    d->at += n;
+    return n;
+}
+static long long disk_to(disk_t* d, long long to, int from) {
+    if (d->writes) {
+        if (!disk_out(d)) {
+            return -1;
+        }
+    } else {
+        to     -= from == SEEK_CUR ? d->have - d->at : 0;
+        d->at   = d->have = 0;
+    }
+    return lseek(d->fd, (off_t)to, from);
+}
+static int disk_close(void* c) {
+    disk_t* d    = c;
+    bool    good = !d->writes || disk_out(d);
+    good         = close(d->fd) == 0 && good;
+    if (d->writes) {
+        f_log("a file written: %u bytes in %d ms%s", (unsigned)d->bytes, (int)((f_host_us() - d->since) / 1000), good ? "" : ", FAILED");
+    }
+    free(d->piece);
+    free(d);
+    return good ? 0 : -1;
+}
+#ifdef __linux__
+static int disk_seek(void* c, off64_t* to, int from) {
+    *to = disk_to(c, *to, from);
+    return *to < 0 ? -1 : 0;
+}
+static FILE* disk_file(disk_t* d) {
+    return fopencookie(d, d->writes ? "wb" : "rb",
+                       (cookie_io_functions_t){.read = d->writes ? NULL : disk_read, .write = d->writes ? disk_write : NULL, .seek = disk_seek, .close = disk_close});
+}
+#else
+static place_t disk_seek(void* c, place_t to, int from) { return (place_t)disk_to(c, to, from); }
+static FILE* disk_file(disk_t* d) { return funopen(d, d->writes ? NULL : disk_read, d->writes ? disk_write : NULL, disk_seek, disk_close); }
+#endif
+static FILE* disk_open(const char* path, bool writes) {
+    disk_t* d = calloc(1, sizeof(*d));
+    FILE*   f = NULL;
+    if (d == NULL || (d->piece = ROOM(PIECE)) == NULL) {
+        free(d);
+        return fopen(path, writes ? "wb" : "rb");
+    }
+    d->writes = writes;
+    d->since  = f_host_us();
+    d->fd     = writes ? open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666) : open(path, O_RDONLY);
+    if (d->fd >= 0 && (f = disk_file(d)) == NULL) {
+        close(d->fd);
+    }
+    if (f == NULL) {
+        free(d->piece);
+        free(d);
+    }
+    return f;
+}
+
 FILE* f_pack_open(const char* path, const char* mode) {
     const char* p = mode[0] == 'r' && strchr(mode, '+') == NULL ? inside(path) : NULL;
     if (p == NULL) {
-        return fopen(path, mode);
+        const bool plain = !strcmp(mode, "r") || !strcmp(mode, "rb") || !strcmp(mode, "w") || !strcmp(mode, "wb");
+        return plain ? disk_open(path, mode[0] == 'w') : fopen(path, mode);
     }
     const entry_t* e = find(p);
     FILE*          f = NULL;

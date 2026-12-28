@@ -11,6 +11,8 @@
 //   fly           the player flies: no views, nothing is unhurt
 //   end           back to the launcher after the last one
 //   seconds 240   at most
+//   menus         every menu and every line where the cursor comes, in the log
+//   music 5       the volume of the music, 0 to 10
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +27,7 @@
 #include "bsp.h"
 #include "f_pack.h"
 #include "f_sound.h"
+#include "f_music.h"
 #include "compobjects.h"
 #include "bgobjects.h"
 #include "object.h"
@@ -46,6 +49,8 @@ extern MENUSTATE   MenuState;
 bool StartASinglePlayerGame(void*);
 bool InitLevels(char*);
 extern int  outside_map;
+extern SLIDER MusicSlider;
+extern char MusicLabel[], MusicLabelInGame[];
 
 bool f_menu_open(void) {
     return CurrentMenu != NULL;
@@ -60,8 +65,8 @@ bool f_binding_a_key(void) {
 // ---- run.txt ----
 #define MISSIONS_MAX 40
 static char wanted[MISSIONS_MAX][32];
-static int  missions[MISSIONS_MAX], mission_count, still_s = 20, view_ms = 250, limit_s;
-static bool fly, end;
+static int  missions[MISSIONS_MAX], mission_count, still_s = 20, view_ms = 250, limit_s, music = -1;
+static bool fly, end, log_menus;
 static void read_run(void) {
     FILE* f = file_open("run.txt", "r");
     char  line[80], word[20], name[32];
@@ -77,8 +82,10 @@ static void read_run(void) {
         still_s = !strcasecmp(word, "still") ? n : still_s;
         view_ms = !strcasecmp(word, "view_ms") && n > 0 ? n : view_ms;
         limit_s = !strcasecmp(word, "seconds") ? n : limit_s;
+        music   = !strcasecmp(word, "music") ? n : music;
         fly |= !strcasecmp(word, "fly");
         end |= !strcasecmp(word, "end");
+        log_menus |= !strcasecmp(word, "menus");
     }
     if (f != NULL) {
         fclose(f);
@@ -110,10 +117,21 @@ static void sound_log(void) {
     f_sound_stats(&a);
     const unsigned frames = (unsigned)(a.frames - old.frames);
     f_log("sound: codec %u Hz | mixing %.2f ms of each 10, longest block %.2f ms | most %u playing, %u heard | %u kB, at most %u | %u plays, %u files read, "
-          "%.0f ms each, longest %u ms, %u thrown out | %u blocks limited",
+          "%.0f ms each, longest %u ms, %u thrown out | %u blocks limited, by %.0f%% on average, at most %.0f%%",
           a.rate, frames ? (a.mix_us - old.mix_us) * .441f / frames : 0, a.longest_mix_us / 1000.0f, a.most_playing, a.most_heard, a.bytes / 1000,
-          a.most_bytes / 1000, a.plays, a.loads, a.loads ? a.load_us / 1000.0f / a.loads : 0, a.longest_load_us / 1000, a.thrown_out, (unsigned)a.limited);
+          a.most_bytes / 1000, a.plays, a.loads, a.loads ? a.load_us / 1000.0f / a.loads : 0, a.longest_load_us / 1000, a.thrown_out, (unsigned)a.limited,
+          a.limited ? 100 * a.limited_sum / a.limited : 0, 100 * a.lowest_level);
     old = a;
+    static f_music_stats_t was;
+    f_music_stats_t        b;
+    f_music_stats(&b);
+    if (b.steps != was.steps) {
+        const float seconds = frames / 44100.0f;
+        f_log("music: track %d | decoding and reading %.2f%% of a core, longest %.2f ms, of it reading %.2f%% | %.1f kB a second | %u gaps", b.track,
+              (b.step_us - was.step_us) / 1e4f / seconds, b.longest_step_us / 1000.0f, (b.read_us - was.read_us) / 1e4f / seconds,
+              (b.bytes - was.bytes) / 1000.0f / seconds, (unsigned)b.gaps);
+    }
+    was = b;
 }
 
 #define STEPS 400  // of half a millisecond
@@ -211,6 +229,19 @@ static bool views(uint32_t ms) {
     return false;
 }
 
+static void menus_log(void) {
+    static const MENU*     menu;
+    static const MENUITEM* item;
+    static int             status = -1, level = -2;
+    const MENU*            m = CurrentMenu;
+    const MENUITEM*        i = m != NULL ? CurrentMenuItem : NULL;
+    if (m != menu || i != item || status != MyGameStatus || level != LevelNum) {
+        f_log("MENU %s | %s | status %d, mission %d | %p %d", m == NULL ? "-" : m->Name, i == NULL ? "-" : i->StrPnt, MyGameStatus, LevelNum, (void*)m,
+              m == NULL ? -1 : (int)(i - m->Item));
+        menu = m, item = i, status = MyGameStatus, level = LevelNum;
+    }
+}
+
 void run_frame(void) {
     static int      frame, step = -1, level_was = -1;
     static uint32_t start_ms, since_ms, there_ms;
@@ -219,7 +250,17 @@ void run_frame(void) {
     if (frame++ == 0) {
         read_run();
         start_ms = now;
+        if (!f_music_there()) {
+            strcpy(MusicLabel, "music (no files)");
+            strcpy(MusicLabelInGame, "music no files");
+        }
     }
+    if (log_menus) {
+        menus_log();
+    }
+    MusicSlider.value = music >= 0 ? music : MusicSlider.value;
+    f_music_volume(MusicSlider.value);
+    f_music_level(f_in_flight() && LevelNum >= 0 ? ShortLevelNames[LevelNum] : NULL);
     if (over) {
         return;
     }

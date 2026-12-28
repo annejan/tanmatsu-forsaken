@@ -20,7 +20,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT EXISTS ${engine}/main.c)
 endif()
 
 idf_component_register(
-    SRCS ${engine_srcs} ${glue_srcs} ${app_srcs} port/draw.c port/f_pack.c port/f_sound.c port/libc.c
+    SRCS ${engine_srcs} ${glue_srcs} ${app_srcs} port/draw.c port/f_pack.c port/f_sound.c port/f_music.c port/f_vorbis.c port/libc.c
     INCLUDE_DIRS port
     PRIV_REQUIRES ${requires}
     LDFRAGMENTS linker.lf
@@ -33,6 +33,7 @@ set(engine_options
     -I${CMAKE_CURRENT_LIST_DIR}/shim -I${engine})
 set_source_files_properties(${engine_srcs} ${glue_srcs} PROPERTIES COMPILE_OPTIONS "${engine_options}")
 set_property(SOURCE ${engine}/main.c APPEND PROPERTY COMPILE_OPTIONS -Dmain=forsaken_main)
+set_source_files_properties(port/f_vorbis.c PROPERTIES COMPILE_OPTIONS "-w;-fsingle-precision-constant;-fno-strict-aliasing")
 target_compile_options(${COMPONENT_LIB} PRIVATE -O2 -msmall-data-limit=0)
 
 # ESP-IDF can put only data without start values in PSRAM (linker.lf). The engine's 0.5 MB with start values go there by

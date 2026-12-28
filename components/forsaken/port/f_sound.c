@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "f_host.h"
+#include "f_music.h"
 #include "f_pack.h"
 
 #define VOICES    16
@@ -173,6 +174,7 @@ static void mix(int16_t* out, int frames) {
     stats.most_playing = playing > (int)stats.most_playing ? (unsigned)playing : stats.most_playing;
     stats.most_heard   = n > (int)stats.most_heard ? (unsigned)n : stats.most_heard;
     f_host_sound_lock(false);
+    f_music_mix(sum, frames, rate);
 
     int peak = 0;
     for (int i = 0; i < frames * 2; i++) {
@@ -187,6 +189,8 @@ static void mix(int16_t* out, int frames) {
         }
     } else {
         stats.limited++;
+        stats.limited_sum += 1 - level;
+        stats.lowest_level = 1 - level > stats.lowest_level ? 1 - level : stats.lowest_level;
         const int g0 = (int)(from * 4096), g1 = (int)(level * 4096);
         for (int i = 0; i < frames; i++) {
             const int g = i < 64 ? g0 + (g1 - g0) * i / 64 : g1;

@@ -21,7 +21,7 @@ idf_component_register(
 
 # The code of a flight runs from PSRAM (psram_code/). The project's CMakeLists.txt adds the linker script to the link and
 # runs fill_image.py after it. The room for it, in flash and in PSRAM; fill_image.py prints what is not used:
-set(F_CODE_KB 592)
+set(F_CODE_KB 656)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE F_CODE_KB=${F_CODE_KB})
 configure_file(psram_code/psram_code.ld.in ${CMAKE_CURRENT_BINARY_DIR}/psram_code.ld @ONLY)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,f_code_load" "-Wl,-u,f_code_image")

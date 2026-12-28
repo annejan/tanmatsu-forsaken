@@ -15,6 +15,7 @@ entries:
         draw (default)
         render (default)
         f_sound (default)
+        f_music (default)
         f_pack (default)
         f_app (default)
         f_input (default)

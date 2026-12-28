@@ -781,6 +781,20 @@ index 70dfce2..54f72f1 100755
  						SizeX2 = OSize * OSize;
  						Size = 1 / SizeX2;
  						rlf	= XLightPnt->r; 
+diff --git a/loadsave.c b/loadsave.c
+index 2f97924..0c0a028 100755
+--- a/loadsave.c
++++ b/loadsave.c
+@@ -553,8 +553,7 @@ bool InGameSave( MENUITEM * MenuItem )
+ 		
+ 		fwrite( &Cheated, sizeof( bool ), 1, fp );
+ 
+-		fclose( fp );
+-		return true;
++		return fclose( fp ) == 0;	// a full card
+ 	}
+ 	return false;
+ }
 diff --git a/main.c b/main.c
 index 7ef8157..9c3ef51 100644
 --- a/main.c
@@ -1758,6 +1772,20 @@ index a2a11b0..68c1f96 100755
  	LPLVERTEX originalVerts[MAXEXECBUFSPERGROUP];
  
  	LPTRIANGLE poly_ptr	[MAXEXECBUFSPERGROUP];
+diff --git a/networking.c b/networking.c
+index 12c5b79..47b5950 100755
+--- a/networking.c
++++ b/networking.c
+@@ -732,7 +732,9 @@ void NetworkGameUpdate()
+ 			OldPPSValue = PacketsSlider.value;
+ 			NetUpdateInterval	= (60.0F / PacketsSlider.value);
+ 			SendGameMessage(MSG_NETSETTINGS, 0, 0, 0, 0);
++#ifndef FORSAKEN_PORT	// no network
+ 			AddColourMessageToQue(SystemMessageColour, "%d %s" , PacketsSlider.value , PACKETS_PER_SECOND_SET );
++#endif
+ 		}
+ 		// changed collision perspective
+ 		if ( OldColPerspective != ColPerspective )
 diff --git a/node.h b/node.h
 index 9dc00c0..fd0a661 100755
 --- a/node.h
@@ -1772,7 +1800,7 @@ index 9dc00c0..fd0a661 100755
  #define	NODE_DECISION		(1<<0)
  #define	NODE_DROPMINES		(1<<1)
 diff --git a/oct2.c b/oct2.c
-index cb3bbd5..67a43de 100755
+index cb3bbd5..bca83fd 100755
 --- a/oct2.c
 +++ b/oct2.c
 @@ -338,7 +338,7 @@ extern  bool ShowStats;
@@ -1855,7 +1883,19 @@ index cb3bbd5..67a43de 100755
      DestroyGame();  // DestroyGame changes MyGameStatus..So Set it back
      MyGameStatus = STATUS_QuitCurrentGame;
      ReleaseView();
-@@ -4960,14 +4976,14 @@ void InitRenderBufs(/* LPDIRECT3DDEVICE lpDev */) // bjd
+@@ -4242,7 +4258,11 @@ bool MainGameRender(void)
+ 					return false;
+ 	  	}
+   
++#ifdef FORSAKEN_PORT	// it would hide the end of the menu's lines
++      if( RearCameraActive && !RearCameraDisable && !CurrentMenu )
++#else
+       if( RearCameraActive && !RearCameraDisable )
++#endif
+       {
+         CameraRendering = CAMRENDERING_Rear;
+ 
+@@ -4960,14 +4980,14 @@ void InitRenderBufs(/* LPDIRECT3DDEVICE lpDev */) // bjd
  	DebugPrintf("InitRenderBufs\n");
  	ReleaseRenderBufs();
  	// just vertex data
@@ -1876,7 +1916,7 @@ index cb3bbd5..67a43de 100755
  }
  
  void ReleaseRenderBufs( void )
-@@ -5142,7 +5158,7 @@ bool RenderCurrentCamera( void )
+@@ -5142,7 +5162,7 @@ bool RenderCurrentCamera( void )
  	{
  //		if( Skin_Execs[ Count ] != NULL )
  		{
@@ -1885,7 +1925,7 @@ index cb3bbd5..67a43de 100755
  			{
  				return false;
  			}
-@@ -5232,7 +5248,7 @@ Display Group Clipped Faceme Transluecent Polys
+@@ -5232,7 +5252,7 @@ Display Group Clipped Faceme Transluecent Polys
  	{
  //		if( Portal_Execs[ Count ] != NULL )
  		{
@@ -1894,7 +1934,7 @@ index cb3bbd5..67a43de 100755
  			{
  				return false;
  			}
-@@ -5652,7 +5668,7 @@ bool DispTracker( void ) // bjd
+@@ -5652,7 +5672,7 @@ bool DispTracker( void ) // bjd
  	if (!FSSetView(&view))
  		return false;
  
@@ -1903,7 +1943,7 @@ index cb3bbd5..67a43de 100755
  		return false;
  
  #if 0
-@@ -5718,7 +5734,7 @@ bool DispTracker( void ) // bjd
+@@ -5718,7 +5738,7 @@ bool DispTracker( void ) // bjd
  	if (!FSSetView(&view))
  		return false;
  
@@ -2225,8 +2265,187 @@ index 4ac1621..ac19435 100755
  #define	MAX_TRIS_PER_EXEC	300
  
  /*===================================================================
+diff --git a/text.c b/text.c
+index 931ddf2..ef2770e 100755
+--- a/text.c
++++ b/text.c
+@@ -126,6 +126,9 @@ int PlayerMessageColours[MAX_MESSAGES];
+ float MessageTime[MAX_MESSAGES] = { 0.0F , 0.0F , 0.0F , 0.0F };
+ int MessageColour[MAX_MESSAGES];
+ char MessageBank[MAX_MESSAGES][MAXPERLINE];
++#ifdef FORSAKEN_PORT
++int MessageRow[MAX_MESSAGES] = { -1 , -1 , -1 , -1 };	// where its first line stands; -1: not placed yet
++#endif
+ // all messages long que
+ char MessageBankLong[MAX_MESSAGES_LONG][MAXPERLINE];
+ int MessageColourLong[MAX_MESSAGES_LONG];
+@@ -381,6 +384,7 @@ void	PlayerMessageQuePrint( void )
+ 					if(strcmp(&PlayerMessageBank[i][MAX*z],(const char*) "\0") != 0)
+ 					{
+ 						strncpy(&MessageBuff[0],&PlayerMessageBank[i][MAX*z],MAX); 
++						MessageBuff[MAX] = 0;	// strncpy ends no line that is full
+ 						
+ 						Print4x5Text( &MessageBuff[0], FontWidth*12 , ypos+FontHeight*y , PlayerMessageColours[i] ); // left-aligned
+ 						y++;
+@@ -397,6 +401,93 @@ void	PlayerMessageQuePrint( void )
+ 	Input		:		nothing
+ 	Output		:		nothing
+ ===================================================================*/
++#ifdef FORSAKEN_PORT
++// The next line of a message, of at most max letters and without half words. Returns what is left of it.
++static const char * NextLineOfMessage( const char * Text, char * Line, int max )
++{
++	int n, end;
++
++	while( *Text == ' ' || *Text == '\n' ) Text++;
++	for( n = 0; n < max && Text[n] && Text[n] != '\n'; n++ ) {}
++	end = n;
++	if( Text[n] && Text[n] != '\n' && Text[n] != ' ' )
++	{
++		while( end > 0 && Text[end-1] != ' ' ) end--;
++		if( end == 0 ) end = n;	// one long word
++	}
++	n = end;
++	while( n > 0 && Text[n-1] == ' ' ) n--;
++	memcpy( Line, Text, n );
++	Line[n] = 0;
++	Text += end;
++	while( *Text == ' ' || *Text == '\n' ) Text++;
++	return Text;
++}
++
++// A message stays where it is as long as it is there: a new one gets the first free lines and moves no other. All stand
++// between the two small views, to the rear and of what a message is about: these are drawn later and hid the ends of the
++// lines. The letters are 6 wide in a font of 8, so they can stand closer here.
++void	MessageQuePrint( void )
++{
++	static int OldMax;
++	int Rows[MAX_MESSAGES];
++	int i,k,x,row,left,right,MAX;
++	const int step = FontWidth*3/4;
++	const char * Text;
++	char Line[150];
++
++	left = (render_info.window_size.cx>>4) + (render_info.window_size.cx>>2) + 2;
++	right = render_info.window_size.cx - left;
++	MAX = (right-left)/step;
++	if(MAX < 10) MAX = 10;
++	else if(MAX > 149) MAX = 149;
++
++	for( i=0; i<MAX_MESSAGES; i++ )
++	{
++		Rows[i] = 0;
++		if( MAX != OldMax ) MessageRow[i] = -1;
++		MessageTime[i] -= real_framelag;
++		if( MessageTime[i] <= 0.0F )
++		{
++			MessageTime[i] = 0.0F;
++			MessageBank[i][0] = 0;
++			MessageRow[i] = -1;
++		}
++		for( Text = MessageBank[i]; *Text; Rows[i]++ )
++			Text = NextLineOfMessage( Text, Line, MAX );
++	}
++	OldMax = MAX;
++
++	for( i=MAX_MESSAGES-1; i>=0; i-- )	// the oldest first
++	{
++		if( Rows[i] == 0 ) continue;
++		if( MessageRow[i] < 0 )
++		{
++			row = 0;
++			for( k=0; k<MAX_MESSAGES; k++ )
++			{
++				if( MessageRow[k] >= 0 && row < MessageRow[k]+Rows[k] && MessageRow[k] < row+Rows[i] )
++				{
++					row = MessageRow[k]+Rows[k];
++					k = -1;	// look at all of them again
++				}
++			}
++			MessageRow[i] = row;
++		}
++		row = MessageRow[i];
++		for( Text = MessageBank[i]; *Text; row++ )
++		{
++			Text = NextLineOfMessage( Text, Line, MAX );
++			x = (left+right-(int)strlen(Line)*step)/2;
++			for( k = 0; Line[k]; k++, x += step )
++			{
++				char Letter[2] = { Line[k], 0 };
++				Print4x5Text( Letter, x, (row*(FontHeight+1))+16, MessageColour[i] );
++			}
++		}
++	}
++}
++#else
+ void	MessageQuePrint( void )
+ {
+ 	int i,y,z,MAX;
+@@ -421,6 +512,7 @@ void	MessageQuePrint( void )
+ 					if(strcmp(&MessageBank[i][MAX*z],(const char*) "\0") != 0)
+ 					{
+ 						strncpy(&MessageBuff[0],&MessageBank[i][MAX*z],MAX); 
++						MessageBuff[MAX] = 0;
+ 						CenterPrint4x5Text( &MessageBuff[0],((y*(FontHeight+1))+16) , MessageColour[i] );	// original centered
+ 						y++;
+ 					}
+@@ -430,6 +522,7 @@ void	MessageQuePrint( void )
+ 		}
+ 	}
+ }
++#endif
+ 
+ /*===================================================================
+ 	Procedure	:		Print All Message in the long Que (last 50 messages)...
+@@ -452,6 +545,7 @@ void	MessageQuePrintAll( void )
+ 				if(strcmp(&MessageBankLong[i][MAX*z],(const char*) "\0") != 0)
+ 				{
+ 					strncpy(&MessageBuff[0],&MessageBankLong[i][MAX*z],MAX); 
++					MessageBuff[MAX] = 0;
+ 					//CenterPrint4x5Text( &MessageBuff[0],((y*(FontHeight+1))+16) , MessageColourLong[i] );
+ 					Print4x5Text( &MessageBuff[0], FontWidth*23 , ((y*(FontHeight+1))+16) , MessageColourLong[i] );
+ 					y++;
+@@ -526,10 +620,16 @@ void AddColourMessageToQueShort( char ** Text, int Colour )
+ 		strcpy((char *)MessageBank[x], (char *)MessageBank[x-1]);
+ 		MessageColour[x] = MessageColour[x-1];
+ 		MessageTime[x] = MessageTime[x-1];
++#ifdef FORSAKEN_PORT
++		MessageRow[x] = MessageRow[x-1];
++#endif
+ 	}
+ 
+ 	for(j = 0; j < MAXPERLINE; j++)
+ 			MessageBank[0][j] = 0;
++#ifdef FORSAKEN_PORT
++	MessageRow[0] = -1;
++#endif
+ 	MessageTime[0] = ThisMessageTime;
+ 	MessageColour[0] = Colour;
+ 	MessageColourLong[0] = Colour;
+@@ -919,6 +1019,21 @@ bool ReadTxtFile( char *Filename )
+ 
+ 	while( TextMessagesPnt[NumOfTextMessages] )
+ 	{
++#ifdef FORSAKEN_PORT	// Remastered puts keys in here: "$key_rear_view$" becomes "rear view key", "$keys$" "keys"
++		char * From = TextMessagesPnt[NumOfTextMessages], * To = From, * End;
++		while( *From )
++		{
++			if( *From == '$' && ( End = strchr( From+1, '$' ) ) )
++			{
++				bool Named = !strncmp( From, "$key_", 5 );
++				for( From += Named ? 5 : 1; From < End; From++ ) *To++ = *From == '_' ? ' ' : *From;
++				if( Named ) { memcpy( To, " key", 4 ); To += 4; }
++				From++;
++			}
++			else *To++ = *From++;
++		}
++		*To = 0;
++#endif
+ //		DebugPrintf( "message %d = %s\n", NumOfTextMessages , TextMessagesPnt[NumOfTextMessages]);
+ 
+ 		TextMessagesPnt[++NumOfTextMessages] = strtok( NULL , "\n" );
 diff --git a/title.c b/title.c
-index 71d8063..2f0193e 100755
+index 71d8063..da0a299 100755
 --- a/title.c
 +++ b/title.c
 @@ -205,7 +205,7 @@ extern	FMPOLY			FmPolys[MAXNUMOF2DPOLYS];
@@ -2268,7 +2487,18 @@ index 71d8063..2f0193e 100755
  bool IgnoreMenuFuncs = false;
  
  /*===================================================================
-@@ -1594,8 +1600,10 @@ MENU	MENU_NEW_Controls = {
+@@ -797,6 +803,10 @@ SLIDER CTFSlider							= { 0, CTF_MAX - 1, 1, CTF_STANDARD, -1, 0.0F, 0.0F, 0, f
+ SLIDER DemoSpeed						= { 1, 16, 1, 8, 0, 0.0F };
+ SLIDER SfxSlider							= { 0, 10, 1, 10, 0, 0.0F };
+ SLIDER BikerSpeechSlider				= { 0, 10, 1, 8, 0, 0.0F };
++#ifdef FORSAKEN_PORT
++SLIDER MusicSlider						= { 0, 10, 1, 0, 0, 0.0F };
++char MusicLabel[20] = "music", MusicLabelInGame[20] = "music         ";
++#endif
+ SLIDER BikeCompSpeechSlider			= { 0, 10, 1, 8, 0, 0.0F };
+ SLIDER DemoEyesSelect				= { 0, MAX_PLAYERS, 1, 0, 0, 0.0F };
+ SLIDER FlagSfxSlider						= { 0, 10, 1, 10, 0, 0.0F };
+@@ -1594,8 +1604,10 @@ MENU	MENU_NEW_Controls = {
  
  		{ 10, 30, 200, 40, 0, LT_MENU_NEW_Controls1 /*"configure mouse"*/, FONT_Small, TEXTFLAG_CentreY, NULL, &MENU_NEW_SetupMouse, MenuChange,	DrawFlatMenuItem, NULL, 0  },
  
@@ -2279,7 +2509,7 @@ index 71d8063..2f0193e 100755
  
  
  
-@@ -1721,6 +1729,10 @@ MENU	MENU_NEW_Visuals = {
+@@ -1721,6 +1733,10 @@ MENU	MENU_NEW_Visuals = {
  	{
  		{  0,   0, 200,  20, 0,					LT_MENU_NEW_Visuals0 /*"Visuals"*/,					FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,			NULL,						NULL,					DrawFlatMenuItem,	NULL, 0 },
  		{ 20,  40, 200,  50, 0,					LT_MENU_NEW_Visuals1 /*"Change Detail Levels"*/,	FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_DetailLevels,		MenuChange,				DrawFlatMenuItem,	NULL, 0 },
@@ -2290,7 +2520,7 @@ index 71d8063..2f0193e 100755
  		{ 20,  60, 200,  70, 0,					LT_MENU_NEW_Visuals2 /*"Change Screen Res"*/,		FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_ScreenRes,		MenuChange,				DrawFlatMenuItem,	NULL, 0 },
  		{ 20, 80,  50, 90, SLIDER_Percent,	LT_MENU_NEW_Visuals4 /*"gamma"*/,					FONT_Small,	TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &GammaSlider,	NULL,						SelectSlider,			DrawFlatMenuSlider, NULL, 0 },
  		
-@@ -1729,6 +1741,7 @@ MENU	MENU_NEW_Visuals = {
+@@ -1729,6 +1745,7 @@ MENU	MENU_NEW_Visuals = {
  		{ 20, 124, 200, 124, 0,					"anaglyph stereo 3d options",						FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_VisualsStereo,	MenuChange,				DrawFlatMenuItem,	NULL, 0 },		 
  		{ 20, 136, 150, 136, 0,					"Tint Bike to Team Color",						FONT_Small, TEXTFLAG_CentreY,		&TintBikeTeamColor,		NULL,	SelectFlatMenuToggle,	DrawFlatMenuToggle,	NULL, 0 },		 
  		{ 20, 160, 100, 160, 0,					LT_MENU_NEW_Visuals5 /*"back"*/,					FONT_Small, TEXTFLAG_CentreY,						NULL,			NULL,						MenuItemBack,			DrawFlatMenuItem,	NULL, 0 },		 
@@ -2298,7 +2528,40 @@ index 71d8063..2f0193e 100755
  		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
  	}
  };
-@@ -2280,7 +2293,11 @@ MENU	MENU_NEW_Start = {
+@@ -2138,11 +2155,16 @@ MENU	MENU_NEW_Sound = {
+ 	{
+ 		{ 0,	0,		200,	20,	0, LT_MENU_NEW_Sound1 /*"sound options"		*/, FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,		NULL,								NULL, NULL,							DrawFlatMenuItem,		NULL, 0 } ,
+ 		{ 10,	40,	100,	50,	0, LT_MENU_NEW_Sound2 /*"sfx volume"			*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&SfxSlider,						NULL, SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
++#ifdef FORSAKEN_PORT	// port/f_music.c
++		{ 10,	50,	100,	60,	0, MusicLabel, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&MusicSlider,					NULL, SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
++#endif
+ 		{ 10,	60,	100,	70,	0, LT_MENU_NEW_Sound4 /*"bike engines"		*/, FONT_Small,		TEXTFLAG_CentreY,										&BikeEnginesOn,				NULL, SelectFlatMenuToggle,	DrawFlatMenuToggle,	NULL, 0 } ,
+ 		{ 0,	80,	200,	100,	0, LT_MENU_NEW_Sound5 /*"speech options"	*/, FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,		NULL,								NULL, NULL,							DrawFlatMenuItem,		NULL, 0 } ,
+ 		{ 10, 100,	100,	110,	0, LT_MENU_NEW_Sound6 /*"biker speech"		*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&BikerSpeechSlider,			NULL, SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
+ 		{ 10, 110,	100,	120,	0, LT_MENU_NEW_Sound7 /*"bike computer"		*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&BikeCompSpeechSlider,	NULL, SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
++#ifndef FORSAKEN_PORT	// no flags without other players
+ 		{ 10,	120,	100,	130,	0, LT_MENU_NEW_Sound8 /*"flag sfx"				*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&FlagSfxSlider,					NULL, SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
++#endif
+ 		
+ 		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+ 	}
+@@ -2152,10 +2174,15 @@ MENU	MENU_NEW_InGameSound = {
+ 	LT_MENU_NEW_InGameSound0 /*"sound"*/ , NULL, NULL, SetSoundLevels, 0,
+ 	{
+ 		{ 200, 128				 , 0, 0, 0, LT_MENU_NEW_InGameSound1 /*"sfx volume    "		*/, 0, 0, &SfxSlider,						NULL,						SelectSlider,	DrawSlider,		NULL, 0 },
++#ifdef FORSAKEN_PORT
++		{ 200, 128 + (1*16)  , 0, 0, 0, MusicLabelInGame, 0, 0, &MusicSlider,					NULL,						SelectSlider,	DrawSlider,		NULL, 0 },
++#endif
+ 		{ 200, 128 + (2*16)	 , 0, 0, 0, LT_MENU_NEW_InGameSound3 /*"bike engines  "		*/, 0, 0, &BikeEnginesOn,				ToggleBikeEngines,	SelectToggle,	DrawToggle,	NULL, 0 },
+ 		{ 200, 128 + (3*16)  , 0, 0, 0, LT_MENU_NEW_InGameSound4 /*"biker volume  "		*/, 0, 0, &BikerSpeechSlider,			NULL,						SelectSlider,	DrawSlider,		NULL, 0 },
+ 		{ 200, 128 + (4*16)  , 0, 0, 0, LT_MENU_NEW_InGameSound5 /*"bike computer "	*/, 0, 0, &BikeCompSpeechSlider,	NULL,						SelectSlider,	DrawSlider,		NULL, 0 },
++#ifndef FORSAKEN_PORT
+ 		{ 200, 128 + (5*16)  , 0, 0, 0, LT_MENU_NEW_InGameSound6 /*"flag sfx "				*/, 0, 0, &FlagSfxSlider,					NULL,						SelectSlider,	DrawSlider,		NULL, 0 },
++#endif
+ 		
+ 		{	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+ 	}
+@@ -2280,7 +2307,11 @@ MENU	MENU_NEW_Start = {
  	{
  		{ 0, TITLE_MODEL_Disc1, 0, 0, 1, LT_MENU_NEW_Start1 /*"single player" */, 0, 0, NULL, &MENU_NEW_MissionMenu, MenuChange, NULL, NULL, 0 },
  		//{ 0, TITLE_MODEL_Disc1, 0, 0, 0, "CoOp",                                  0, 0, NULL, &MENU_NEW_CoOp,        MenuChange, NULL, NULL, 0 },
@@ -2310,7 +2573,7 @@ index 71d8063..2f0193e 100755
  		{ 0, TITLE_MODEL_Disc3, 0, 0, 0, LT_MENU_NEW_Start3 /*"Setup Biker"   */, 0, 0, NULL, &MENU_NEW_Setup,       MenuChange, NULL, NULL, 0 },
  		{ 0, TITLE_MODEL_Disc4, 0, 0, 0, LT_MENU_NEW_Start5 /*"load Game"     */, 0, 0, NULL, &MENU_NEW_RestoreGame, MenuChange, NULL, NULL, 0 },
  		{ 0, TITLE_MODEL_Disc5, 0, 0, 0, LT_MENU_NEW_Start6 /*"Options"       */, 0, 0, NULL, &MENU_NEW_Options,     MenuChange, NULL, NULL, 0 },
-@@ -2856,7 +2873,9 @@ MENU	MENU_SelectScreenMode = {
+@@ -2856,7 +2887,9 @@ MENU	MENU_SelectScreenMode = {
  MENU	MENU_Visuals = {
  	LT_MENU_Visuals0 /*"Visuals"*/, NULL, NULL, NULL, 0,
  	{
@@ -2320,7 +2583,7 @@ index 71d8063..2f0193e 100755
  		
  		{ 200, 128 + ( 2*16 ), 0, 0, 0, "TEXT SCALE", 0, 0,	&TextScaleSlider,	NULL,	SelectSlider,	DrawSlider, NULL, 0 },
  
-@@ -2995,7 +3014,9 @@ MENU	MENU_Watch_Options = { LT_MENU_InGame24 /*"Watch Options"*/ , InitWatchList
+@@ -2995,7 +3028,9 @@ MENU	MENU_Watch_Options = { LT_MENU_InGame24 /*"Watch Options"*/ , InitWatchList
  MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGameMenu , NULL,	0,
  			{
  					  OLDMENUITEM( 200, 112, LT_MENU_InGame1  /*"Set Up Biker"				*/,	(void *)biker_name,			&MENU_SetUpBiker,		MenuChange,				DrawNameVar),
@@ -2330,7 +2593,7 @@ index 71d8063..2f0193e 100755
  					  OLDMENUITEM( 200, 144, LT_MENU_InGame3  /*"Load Game"					*/,	NULL,						&MENU_LoadSavedGame,	MenuChange,				MenuItemDrawName),
  					  OLDMENUITEM( 200, 160, LT_MENU_InGame4  /*"Save Game"					*/,	NULL,						&MENU_SaveGame,			MenuChange,				MenuItemDrawName),
  					  OLDMENUITEM( 200, 176, LT_MENU_InGame5  /*"Options"					*/,	NULL,						&MENU_Options,			MenuChange,				MenuItemDrawName),
-@@ -3009,8 +3030,12 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
+@@ -3009,8 +3044,12 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
  					  OLDMENUITEM( 200, 272, LT_MENU_InGame11 /*"Debugging"					*/,	&DebugInfo,					DebugModeChanged,		SelectToggle,			DrawToggle),
  #endif
  #endif
@@ -2343,7 +2606,7 @@ index 71d8063..2f0193e 100755
  					
  					  
  					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } 
-@@ -3020,7 +3045,9 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
+@@ -3020,7 +3059,9 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
  MENU	MENU_InGameSingle = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGameMenu , NULL,	0,
  			{
  					  OLDMENUITEM( 200, 112, LT_MENU_InGame1  /*"Set Up Biker"				*/,	(void *)biker_name,			&MENU_SetUpBiker,		MenuChange,				DrawNameVar),
@@ -2353,7 +2616,7 @@ index 71d8063..2f0193e 100755
  					  OLDMENUITEM( 200, 144, LT_MENU_InGame3  /*"Load Game"					*/,	NULL,						&MENU_LoadSavedGame,	MenuChange,				MenuItemDrawName),
  					  OLDMENUITEM( 200, 160, LT_MENU_InGame4  /*"Save Game"					*/,	NULL,						&MENU_SaveGame,			MenuChange,				MenuItemDrawName),
  					  OLDMENUITEM( 200, 176, LT_MENU_InGame5  /*"Options"					*/,	NULL,						&MENU_Options,			MenuChange,				MenuItemDrawName),
-@@ -3031,8 +3058,12 @@ MENU	MENU_InGameSingle = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , Exi
+@@ -3031,8 +3072,12 @@ MENU	MENU_InGameSingle = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , Exi
  					  OLDMENUITEM( 200, 272, LT_MENU_InGame11 /*"Debugging"					*/,	&DebugInfo,					DebugModeChanged,		SelectToggle,			DrawToggle),
  #endif
  #endif
@@ -2366,7 +2629,7 @@ index 71d8063..2f0193e 100755
  					  					  
  					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } 
  };
-@@ -3205,7 +3236,7 @@ bool Turned[6], LastTurned[6], RotateSetup, DoHighlight,
+@@ -3205,7 +3250,7 @@ bool Turned[6], LastTurned[6], RotateSetup, DoHighlight,
  	 OnRotateVDU, OnVDUflip, RotVDU, PanDone, VDU_Active;
  
  
@@ -2375,7 +2638,7 @@ index 71d8063..2f0193e 100755
  
  POLYANIM *PolyAnim[6];
  MXLOADHEADER * Mxloadheader[6];
-@@ -3991,7 +4022,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
+@@ -3991,7 +4036,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
  
  	if ( TitleModelSet[ Model ].DoIMorph )
  	{
@@ -2384,7 +2647,7 @@ index 71d8063..2f0193e 100755
  
  		for( Group = 0; Group < mxaheader->num_groups; Group++ )
  		{
-@@ -4167,7 +4198,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
+@@ -4167,7 +4212,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
  		}
  	}else
  	{
@@ -2393,7 +2656,7 @@ index 71d8063..2f0193e 100755
  
  		for( Group = 0; Group < mxheader->num_groups; Group++ )
  		{
-@@ -4927,6 +4958,19 @@ Display Solid Lines
+@@ -4927,6 +4972,19 @@ Display Solid Lines
  	return true;
  }
  
@@ -2413,7 +2676,7 @@ index 71d8063..2f0193e 100755
  /*===================================================================
  	Procedure	:		Title Display...
  
-@@ -4948,10 +4992,14 @@ bool DisplayTitle(void)
+@@ -4948,10 +5006,14 @@ bool DisplayTitle(void)
  
  	   	for (i=0; i<6; i++)
  		{
@@ -2429,7 +2692,7 @@ index 71d8063..2f0193e 100755
  		}
  
  		if ((CurrentDiscHighlight >= 0) && (CurrentDiscHighlight < 6))
-@@ -4991,7 +5039,7 @@ bool DisplayTitle(void)
+@@ -4991,7 +5053,7 @@ bool DisplayTitle(void)
  		SetFOV( START_FOV );	// in case player was using nitro when finishing level!
  
  		if (UseNewMenus)
@@ -2438,7 +2701,7 @@ index 71d8063..2f0193e 100755
  
  		switch ( QuickStart )
  		{
-@@ -5002,9 +5050,9 @@ bool DisplayTitle(void)
+@@ -5002,9 +5064,9 @@ bool DisplayTitle(void)
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
@@ -2450,7 +2713,7 @@ index 71d8063..2f0193e 100755
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  
-@@ -5017,9 +5065,9 @@ bool DisplayTitle(void)
+@@ -5017,9 +5079,9 @@ bool DisplayTitle(void)
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
@@ -2462,7 +2725,7 @@ index 71d8063..2f0193e 100755
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
-@@ -5033,20 +5081,20 @@ bool DisplayTitle(void)
+@@ -5033,20 +5095,20 @@ bool DisplayTitle(void)
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
@@ -2487,7 +2750,7 @@ index 71d8063..2f0193e 100755
  	//VduAnim = VduHeader->Group[0].polyanim[0];
  	//VertPtr = VduAnim->vert;
  
-@@ -5148,7 +5196,7 @@ Event handling
+@@ -5148,7 +5210,7 @@ Event handling
  	else
  	{
  		if( MyGameStatus == STATUS_Title )
@@ -2496,7 +2759,7 @@ index 71d8063..2f0193e 100755
  		SetFOV(START_FOV);
  	}
  
-@@ -5786,7 +5834,7 @@ void MenuBackSpecific( MENU *Menu, bool UseExitFuncs )
+@@ -5786,7 +5848,7 @@ void MenuBackSpecific( MENU *Menu, bool UseExitFuncs )
  {
  	IgnoreMenuFuncs = !UseExitFuncs;
  	
@@ -2505,7 +2768,36 @@ index 71d8063..2f0193e 100755
  		MenuBack();
  
  	IgnoreMenuFuncs = false;
-@@ -9572,7 +9620,7 @@ bool TintModelVertices( u_int16_t Model, float percent, EXCLUDEDVERTICES *Exclud
+@@ -7923,6 +7985,7 @@ void DrawTextItem( MENUITEM *Item )
+ 	for(z=0; z*MAX < t->insert_pos; z++)
+ 	{
+ 		strncpy(&MessageBuff[0],&t->text[MAX*z],MAX); 
++		MessageBuff[MAX] = 0;
+ 		Print4x5Text( &MessageBuff[0], tx, y + (z*(FontHeight+16)), 1);
+ 	}
+ 
+@@ -9329,6 +9392,10 @@ void GetGamePrefs( void )
+ 	BikerSpeechSlider.value          = config_get_int( "BikerSpeechVolume",			(int)(BikerSpeechSlider.max		* 0.60F) );
+     BikeCompSpeechSlider.value       = config_get_int( "BikeCompSpeechVol",			(int)(BikeCompSpeechSlider.max	* 0.60F) );
+ 
++#ifdef FORSAKEN_PORT
++	MusicSlider.value                = config_get_int( "MusicVolume", 0 );
++	CLAMP( MusicSlider.value,			MusicSlider.max );
++#endif
+ 	CLAMP( SfxSlider.value,				SfxSlider.max );
+ 	CLAMP( FlagSfxSlider.value,			FlagSfxSlider.max );
+ 	CLAMP( BikerSpeechSlider.value,		BikerSpeechSlider.max );
+@@ -9480,6 +9547,9 @@ void SetGamePrefs( void )
+ 	config_set_int( "ScreenWidth",			render_info.Mode[ render_info.CurrMode ].w );
+ 	config_set_int( "ScreenHeight",			render_info.Mode[ render_info.CurrMode ].h );
+ 	config_set_int( "SfxVolume",			SfxSlider.value );
++#ifdef FORSAKEN_PORT
++	config_set_int( "MusicVolume",		MusicSlider.value );
++#endif
+ 	config_set_int( "FlagSfxVolume",		FlagSfxSlider.value );
+ 	config_set_int( "Gamma",			GammaSlider.value );
+ 	config_set_int( "water",			WaterDetailSlider.value );
+@@ -9572,7 +9642,7 @@ bool TintModelVertices( u_int16_t Model, float percent, EXCLUDEDVERTICES *Exclud
  	int NumberToExclude;
  	int ExcludedSoFar = 0;
  
@@ -2514,7 +2806,7 @@ index 71d8063..2f0193e 100755
  
  	for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
  	{
-@@ -9662,7 +9710,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
+@@ -9662,7 +9732,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
  
  	if ( TitleModelSet[ Model ].DoIMorph )
  	{
@@ -2523,7 +2815,7 @@ index 71d8063..2f0193e 100755
  
  		*minoffset = 0.0F;
  		*maxoffset = 0.0F;
-@@ -9693,7 +9741,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
+@@ -9693,7 +9763,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
  		}
  	}else
  	{
@@ -2532,7 +2824,7 @@ index 71d8063..2f0193e 100755
  
  		*minoffset = 0.0F;
  		*maxoffset = 0.0F;
-@@ -9743,7 +9791,7 @@ bool MakeTranslucent( u_int16_t Model )
+@@ -9743,7 +9813,7 @@ bool MakeTranslucent( u_int16_t Model )
  
  	if ( TitleModelSet[ Model ].DoIMorph )
  	{
@@ -2541,7 +2833,7 @@ index 71d8063..2f0193e 100755
  
  		for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
  		{
-@@ -9805,7 +9853,7 @@ bool MakeTranslucent( u_int16_t Model )
+@@ -9805,7 +9875,7 @@ bool MakeTranslucent( u_int16_t Model )
  		return true;
  	}else
  	{
@@ -2550,7 +2842,7 @@ index 71d8063..2f0193e 100755
  
  		for( Group = 0; Group < DstMxloadheader->num_groups; Group++ )
  		{
-@@ -9876,7 +9924,7 @@ bool TintOneVertex( u_int16_t Model, u_int16_t Group, u_int16_t ExecBuf, int Ver
+@@ -9876,7 +9946,7 @@ bool TintOneVertex( u_int16_t Model, u_int16_t Group, u_int16_t ExecBuf, int Ver
  	u_int8_t red, green, blue, alpha;
  	u_int8_t vred, vgreen, vblue, valpha;
  
@@ -2559,7 +2851,7 @@ index 71d8063..2f0193e 100755
  
  	if (!(FSLockVertexBuffer(&DstMloadheader->Group[ Group ].renderObject[ExecBuf], &DstlpD3DLVERTEX)))
  	{
-@@ -12977,15 +13025,15 @@ void GetTVCoords( POLY *poly, float zoffset )
+@@ -12977,15 +13047,15 @@ void GetTVCoords( POLY *poly, float zoffset )
  	int g, e, vert;
  	LPLVERTEX VertPtr;
  
@@ -2580,7 +2872,7 @@ index 71d8063..2f0193e 100755
  					
  					switch( vert )
  					{
-@@ -14054,7 +14102,7 @@ void MenuItemBackFromError ( MENUITEM *Item )
+@@ -14054,7 +14124,7 @@ void MenuItemBackFromError ( MENUITEM *Item )
  	CheckMenuTimer();
  	for (i = 0; i < ErrorMoveBackBy; i++)
  	{
@@ -2589,7 +2881,7 @@ index 71d8063..2f0193e 100755
  		{
  			MenuBack();
  			CheckMenuTimer();
-@@ -14772,7 +14820,7 @@ void AfterSpecialMessage( MENUITEM *Item )
+@@ -14772,7 +14842,7 @@ void AfterSpecialMessage( MENUITEM *Item )
  
  	ReleaseView();
  	MyGameStatus = STATUS_Title;
@@ -2619,6 +2911,20 @@ index 7aae472..3b4425e 100755
  extern MENU MENU_InGame;
  extern MENU MENU_InGameSingle;
  extern MENU MENU_Help;
+diff --git a/tload.c b/tload.c
+index b1a14f6..56b2a0a 100755
+--- a/tload.c
++++ b/tload.c
+@@ -390,7 +390,8 @@ void GetLevelTexturePath( char * destination, char * file, char * level )
+ 	}
+ 
+ 	// we can't find it so set it to default for safety
+-	strncpy(file,"data\\textures\\defaults.png",sizeof(destination));
++	// no name, as in water files without water: a placeholder
++	strncpy(destination,file[0] ? "data\\textures\\default.png" : "",256);
+ 	DebugPrintf("ERROR: GetTexturePath() could not find %s\n",new_file);
+ }
+ 
 diff --git a/transexe.c b/transexe.c
 index 6b4af77..8f6d815 100755
 --- a/transexe.c
@@ -2765,6 +3071,20 @@ index d0670bb..194d2d8 100644
  	DebugPrintf("Msg: %s\n",txt);
  
  #endif
+diff --git a/visi.c b/visi.c
+index 17de863..71607d0 100755
+--- a/visi.c
++++ b/visi.c
+@@ -226,6 +226,9 @@ bool OutputVisiStats( MLOADHEADER *m, char *lname )
+ 		return false;
+ 	}
+ 
++#ifdef FORSAKEN_PORT	// a developer's list beside the level, at each end of a level
++	return false;
++#endif
+ 	Change_Ext( lname, fname, ".vis" );
+ 
+ 	f = file_open( fname, "w" );
 diff --git a/water.c b/water.c
 index 2689d59..ace0217 100755
 --- a/water.c

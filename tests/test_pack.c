@@ -44,6 +44,38 @@ static void* reader(void* arg) {
     return NULL;
 }
 
+// Files outside the pack go to the card in pieces of 16 kB: the same as with stdio, in both directions
+static void disk(void) {
+    unsigned seed = 7;
+    static uint8_t x[40000], y[40000];
+    for (int round = 0; round < 40; round++) {
+        FILE *a = f_pack_open("one.bin", "wb"), *b = fopen("two.bin", "wb");
+        CHECK(a != NULL && b != NULL);
+        for (int i = 0; i < round * 4; i++) {
+            const size_t n = rand_r(&seed) % (i % 5 ? 90 : 40000);
+            for (size_t k = 0; k < n; k++) x[k] = (uint8_t)rand_r(&seed);
+            CHECK(fwrite(x, 1, n, a) == n && fwrite(x, 1, n, b) == n && ftell(a) == ftell(b));
+            if (rand_r(&seed) % 9 == 0) {
+                const long to = rand_r(&seed) % (ftell(b) + 1);
+                CHECK(fseek(a, to, SEEK_SET) == 0 && fseek(b, to, SEEK_SET) == 0);
+            }
+        }
+        CHECK(fclose(a) == 0 && fclose(b) == 0);
+        a = f_pack_open("one.bin", "rb"), b = fopen("two.bin", "rb");
+        for (int i = 0; i < 200; i++) {
+            const size_t n = rand_r(&seed) % (i % 5 ? 90 : 40000), p = fread(x, 1, n, a), q = fread(y, 1, n, b);
+            CHECK(p == q && !memcmp(x, y, p) && ftell(a) == ftell(b));
+            if (rand_r(&seed) % 9 == 0) {
+                const long to = -(long)(rand_r(&seed) % (ftell(b) + 1));
+                CHECK(fseek(a, to, SEEK_CUR) == 0 && fseek(b, to, SEEK_CUR) == 0 && ftell(a) == ftell(b));
+            }
+        }
+        fclose(a), fclose(b);
+    }
+    FILE* f = f_pack_open("/dev/full", "wb");
+    CHECK(f != NULL && fwrite(x, 1, 100, f) == 100 && fclose(f) != 0);  // a full card is not silent
+}
+
 int main(int argc, char** argv) {
     CHECK(f_pack_size("data/a/x.mx") == -2);
     CHECK(!f_pack_start("nowhere") && !f_pack_start("bad"));
@@ -53,6 +85,7 @@ int main(int argc, char** argv) {
     CHECK(f_pack_size("/sd/forsaken/DATA/a/f1.mx") == -2 && f_pack_size("/sd/forsaken/data/a/F1.mx") > 0 && f_pack_size("mydata/a/f1.mx") == -2);
     FILE* f = f_pack_open("other.txt", "w");  // outside: an ordinary file
     CHECK(f != NULL && fputs("x", f) >= 0 && fclose(f) == 0 && f_pack_size("other.txt") == -2);
+    disk();
     pthread_t t;
     pthread_create(&t, NULL, reader, (void*)1);
     reader((void*)2);

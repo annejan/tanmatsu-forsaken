@@ -157,12 +157,18 @@ What was done, each step compared by the sum of all 13,154 pictures of a walk th
 | Game: a model outside the view gets no light, colours are put back only where a light was | 12.2 ms | 8.7 ms |
 | Code of a flight in PSRAM (0.6 MB) | | not in the simulator; about 6 ms by the fitted price |
 
-With the fitted prices, which give the first build's numbers back (48 / 37 and 19 / 15), the new build comes to **54 / 41 in `vol2` and 26 / 19 in `biolab`** without sound. This is
-an estimate until it ran: its first build stopped at the start (`NOTES.md`), before any picture of a flight. Drawing the pixels is now the largest part of `biolab`: 53 ms of one core against 24 for all the rest.
+The second build (c742672), with sound, on the badge the same day (measured there, the same tour):
+
+| Level | Start place | Rooms | Longest picture | From the start to the mission |
+|---|---|---|---|---|
+| `vol2` | 42 / 37 | **56 / 41** | 56 ms | 1.4 s |
+| `biolab` | 24 / 22 | **29 / 23** | 72 ms | 5.1 s |
+
+The estimate from the fitted prices was 54 / 41 and 26 / 19 without sound. No late refresh in 9126, no picture lost, lowest free PSRAM 6.99 MB. Drawing the pixels is the largest part of `biolab`.
 
 **Loading** took 18 s (`vol2`) and 36 s (`biolab`). Both together opened 940 files, 528 of them again (one of them 30 times), and read 13.5 MB in small pieces (measured on the PC); the processor needs
-under a second for the start. Now the whole folder `data` can be one file, `data.fpk` (`tools/mkpack.py`): one open, reads of whole files into aligned memory, small files stay
-in memory for a while. That should be a few seconds a level (guess, from 6 to 10 MB a second that other ports measured).
+under a second for the start. That was the first build. Now the whole folder `data` can be one file, `data.fpk` (`tools/mkpack.py`): one open, reads of whole files into aligned memory, small files stay
+in memory for a while: 1.4 and 5.1 s on the badge.
 
 ## Sound
 
@@ -171,9 +177,11 @@ milliseconds late and the game does not wait.
 
 - Time, in the simulator with its cache misses: 1.4% of one core in `vol2` (2.7% in one block of ten), 3.6% in `biolab` (9.8%). At most 28 sounds at once, 16 heard.
 - Memory: the table above. The limit throws out what was not heard for the longest time (55 files in a walk through all missions).
-- Music: the 18 tracks are Ogg Vorbis, stereo, 44,100 Hz, 192 to 256 kbit/s, 1.9 to 10.5 MB each. stb_vorbis (public domain) needs **5 to 6% of one core and 0.22 MB** (simulator, two tracks). The same
-  music at 22,050 Hz from the converter needs 2.5% and 0.15 MB. Not made yet: both cores are busy for the whole of each picture, in `vol2` as well, so music has no time of its own and
-  takes about 1 picture in 40.
+- The limiter worked in 929 blocks of the badge's tour. That is right: up to 43 sounds at once in `biolab` (on the PC, the same tour: 951 blocks, 10% quieter on average, 65% once), and without it
+  they would crack. It lets go in 0.4 s. The owner of the badge heard nothing wrong.
+- Music: 17 of the 18 tracks have a mission. `tools/mkmusic.py` makes them 22,050 Hz, stereo, 7 to 9 kB a second; stb_vorbis (public domain) decodes them in a task of its own. It needs **5.4% of one core** with
+  the badge's fitted prices (4.5% with the simulator's; an earlier test that decoded one file alone gave 2.5%) and 0.33 MB while it plays. Both cores are busy for the whole of each picture, so it costs 3 to 5% of the pictures: about 56 to
+  53-55 in `vol2` and 29 to 27-28 in `biolab` (estimate). Off by default.
 
 ## Data: Forsaken Remastered from GOG
 
@@ -185,10 +193,9 @@ The page is <https://www.gog.com/en/game/forsaken> (read on 2026-12-28: on sale,
 - In another form in Remastered, and made by the converter: lists of sprites (`.off`), level lists, textures of the menus' letters and some
   sprites, `.bmp` and `.png` to one small format. Not there at all: `Enemies.txt` (the engine has the values built in), the letters of the
   old menus, a few sprites (blood, splashes, flags).
-- **Levels from the N64 game**: enemy types 100 to 108 and pickups 100 to 105 have no code in this engine. 19 of 32 missions use none of these enemies.
-  Three more only miss some enemies (`defend2`, `powerdown`, `nuken64`). Ten miss an enemy that fires a trigger: `starship`,
-  `munitions`, `biolab`, `ramqan`, `temple`, `shipn64`, `aztec64`, `blackhole`, `genstation`, `tuben64` (measured). A cheap first
-  repair: put an existing enemy in its place, so that the trigger still fires.
+- **Levels from the N64 game**: enemy types 100 to 108 and pickups 100 to 105 have no code in this engine. 19 of 32 missions use none of these enemies. By their triggers nine missions cannot be ended now:
+  `powerdown`, `ramqan`, `temple`, `nuken64`, `shipn64`, `aztec64`, `blackhole`, `genstation`, `tuben64` (computed; NOTES.md has what is missing in each). An earlier list of ten here was made from
+  the missing enemies alone; it wrongly held `starship`, `munitions` and `biolab` and lacked `powerdown` and `nuken64`.
 - The 1998 CD: the engine was made for it, and its level files are scrambled in a known way (`mload.c:1356`). Not tried, no CD here.
 - Music: 18 Ogg files in Remastered; the engine has no music code (issue #296, #299).
 
@@ -223,9 +230,9 @@ Menus work with arrows, Enter and Escape alone (measured for the start of a miss
 
 1. **First playable step**: level 1 (`vol2`) starts by itself at 400x240, both cores draw, pictures a second in the log. Ran on the badge on 2026-12-28.
 2. USB pad and mouse with Descent 3's layout; the title and the menus. The pad works on the badge; the keys were tried on the PC with scripts.
-3. Sound: effects are made, not heard by anybody yet. Then music from the Ogg files, if the badge has the time.
+3. Sound: effects run on the badge. Music is made, off by default, not heard on the badge yet.
 4. Play tests of all missions.
-5. The enemies and pickups of the N64 levels: first stand-ins, then their own behaviour.
+5. The nine missions without an end, in this order: places in the list of enemies, the end of the four "64" missions and of `genstation`, stand-ins, then the N64 enemies' own behaviour.
 6. Save files without pointers (issue #333), a play test by a person, the README with the way to GOG and the converter.
 
 The converter needs Python on a PC today. For a release it should run in the browser or on the badge.
@@ -260,6 +267,6 @@ the most seen is 869 for moving things. Unaligned reads happen while loading (1.
 
 ## Decided
 
-1. All 32 missions stay in; the ten that may have no reachable end are marked in NOTES.md. Stand-in enemies are a later step.
+1. All 32 missions stay in; the nine without a reachable end are listed in NOTES.md. Stand-in enemies are a later step.
 2. 400x240. No sharper mode now.
 3. The rasteriser is in the port kit under MIT; Forsaken is its first user.
