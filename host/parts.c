@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: GPL-2.0-or-later
 // In place of Lua (settings), ENet (network), the list of games and OpenAL.
 #include "main.h"

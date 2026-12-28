@@ -1,12 +1,15 @@
 # Notes: Forsaken on the Tanmatsu
 
-State on 2026-12-28: build c742672 ran on a badge, two missions, without a fault and with sound (`SCOUT.md`, "On the badge"). The build after it has messages that stand still, music
-(off at first), saves in large pieces, small repairs in the menus, and an end for seven of the nine missions that had none. That one has not run on a badge.
+State on 2026-12-29: 0.1.0 is prepared. Builds up to 9032019 ran on a badge, nine missions by script and two flown by hand (`README.md`, "State"). The builds after it have three more kinds of enemy, saves of version 7 and
+runs that go on after a crash; the build for the release has no log.
 
 ## The build for the badge
 
 - `tools/get_engine.sh`, `git submodule update --init`, `make build` (ESP-IDF 6.0.2, two compiler jobs).
 - The port kit is at commit 01adb95, which is on GitHub.
+- `python3 tools/mkcard.py <the game's folder, or GOG's installer for Linux>` makes the folder for the card with the three tools below. From an empty folder it gives the data that the tests used, less two
+  files that the engine and an older converter had left there (compared; all 32 missions run with it on the PC). With backslashes in the names, as on Windows, the file is the same.
+- `make build RELEASE=1`: `sdkconfigs/release`, no log and no console. `run.txt` works there too, and `run-result.txt` then is the only record of a run.
 - The game's folder on the card is `/forsaken`, with `data.fpk`: `python3 tools/mkpack.py <folder of tools/mkdata.py> data.fpk [levels...]`, 144 MB for all missions. With that file the
   folder `data` is not read at all. Without it, `data` from `tools/mkdata.py` works as before, only slowly. The app makes `configs`, `pilots`, `savegame`, `scripts` and `logs`.
 - Without the game's files the app says what is missing, where it goes and where the game is on sale (`port/app/f_app.c`, files_there()).
@@ -207,3 +210,5 @@ at words and keeps a message where it is as long as it lives; the original puts 
   address 0. Source: `patches/engine.patch`, `trigarea.c`; `components/forsaken/port/run.c`. Badge: no. Belongs: diagnostics.md.
 - A long unattended run needs three things: the step in work on the card before it begins, a start after a crash that goes on with the next step, and a limit for how often. Source: `components/forsaken/port/run_at.c`,
   `main/main.c`. Badge: no. Belongs: diagnostics.md, scaffold.
+- Give a converter for players one command, and run it once from an empty folder with the shop's own file. That found a font at a path of one PC, and names cut at "/" that would have left out every file on Windows. A test
+  without Windows: the same program with `os.sep` and `os.path.relpath()` giving backslashes, and the same bytes come out. Source: `tools/mkcard.py`, `tools/mkdata.py`. Badge: no. Belongs: release.md.

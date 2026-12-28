@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The few calls that the badge's C library does not have
 #ifdef __riscv

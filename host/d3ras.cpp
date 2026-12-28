@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 // The measuring build only: draws with the rasteriser of tanmatsu-descent3 (d3_raster.cpp, compiled from its own place
 // beside this checkout), to see what it costs in Forsaken's scenes. Additive faces are drawn half-transparent here: the
 // rasteriser has no additive mode yet, and the work is the same.

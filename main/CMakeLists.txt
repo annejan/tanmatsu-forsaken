@@ -19,6 +19,10 @@ idf_component_register(
 		"."
 )
 
+if(FORSAKEN_RELEASE)
+	target_compile_definitions(${COMPONENT_LIB} PRIVATE FORSAKEN_RELEASE=1)
+endif()
+
 # The code of a flight runs from PSRAM (psram_code/). The project's CMakeLists.txt adds the linker script to the link and
 # runs fill_image.py after it. The room for it, in flash and in PSRAM; fill_image.py prints what is not used:
 set(F_CODE_KB 656)

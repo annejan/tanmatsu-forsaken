@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: MIT
 # Build the engine for the PC with 32-bit pointers, a null SDL, no Lua, no
 # network. ENGINE = a checkout of ForsakenX/forsaken, OUT = a build folder.
 # ASAN=1: with address checks.

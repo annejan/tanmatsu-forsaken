@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: GPL-2.0-or-later
 // What happens at each picture of a run without a window: the clock, the start of a level, a tour through its rooms, pictures to files.
 #include "main.h"

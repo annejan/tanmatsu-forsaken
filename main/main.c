@@ -85,10 +85,12 @@ void app_main(void) {
     }
 
     mkdir(F_GAME_DIR, 0777);
+#ifndef FORSAKEN_RELEASE
     // No serial console on the Tanmatsu: the log goes to the card. Two older ones stay.
     remove(F_GAME_DIR "/forsaken-log.old2.txt");
     rename(F_GAME_DIR "/forsaken-log.old.txt", F_GAME_DIR "/forsaken-log.old2.txt");
     tpk_sdlog_start(F_GAME_DIR "/forsaken-log.txt", F_GAME_DIR "/forsaken-log.old.txt");
+#endif
 
     // The build stamp changes at every link: it names the build of this log.
     const esp_app_desc_t* app = esp_app_get_description();

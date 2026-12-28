@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: MIT
+#
 # The engine keeps about 4.5 MB in static arrays: they go to PSRAM. The app's own files (port/app, port/draw.c) stay in
 # internal RAM, because other tasks and interrupts use them. Needs CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y.
 # A name here is the name of a source file without its ending.

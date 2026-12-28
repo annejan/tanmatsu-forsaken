@@ -1,0 +1,69 @@
+Forsaken for the Tanmatsu
+=========================
+
+This app is built from ForsakenX (https://github.com/ForsakenX/forsaken,
+commit 5b24870), a community's engine for Forsaken (Probe Entertainment and
+Acclaim, 1998). It has no file of the game: a player needs a copy of their
+own. The parts have the licences below. LICENSES/ has the licence texts;
+REUSE.toml and the SPDX header of each source file say which file is under
+which. The app as a whole is under the engine's terms: the GNU General Public
+License, version 2 only, as far as they reach (see 1).
+
+1. The engine, with the changes in patches/engine.patch, is under the terms
+   of its file LICENSE: the text of the GNU General Public License, version 2,
+   with this notice before it:
+
+      The original source code is considered Abandonware.
+
+      The code has been heavily modified and extended from its original
+      state, many parts are complete works of our own, however some sections
+      of original code remain.
+
+      Therefore, if you wish to reuse any part of this project you should
+      check the commit log information to determine whether a specific code
+      segment is definitely covered by the GPL.
+
+   So the ForsakenX contributors' own work is under the GPL. The original code
+   is by Probe Entertainment for Acclaim Entertainment, 1998; no release of it
+   under a free licence by its owners is known.
+
+2. This port's own files (components, main, host, tests, tools) are copyright
+   (c) 2026 Anne Jan Brouwer, under the MIT licence or the GNU General Public
+   License, version 2 or later: the first lines of each say which. Among them
+   are the three kinds of enemy that were made for this port (in
+   patches/engine.patch, with the engine's licence). Three test programs that
+   are not in the app (tools/raster, host/d3ras.cpp) are GPL-3.0-or-later.
+
+3. In components/forsaken, by others:
+   - stb_vorbis (stb/stb_vorbis.c), the decoder of the music, copyright (c)
+     2017 Sean Barrett, under the MIT licence or the Unlicense;
+   - headers of SDL (shim/SDL*.h, from sdl12-compat), copyright (c) 1997-2026
+     Sam Lantinga, under the zlib licence;
+   - the letters of the start and error screens (port/app/f_font.h), which are
+     unscii-16 by Viznut (http://viznut.fi/unscii/), in the public domain.
+
+4. tanmatsu-port-kit (port-kit, a git submodule) is copyright (c) 2026 Anne
+   Jan Brouwer and others, under the MIT licence, with parts under
+   BSD-2-Clause, CC0-1.0 and the Unlicense (its REUSE.toml).
+
+5. The badge's support package (badgeteam/badge-bsp and the components it
+   needs, fetched by the build) is under the MIT licence: copyright (c) 2025
+   Nicolai Electronics, badge-bsp also (c) 2024 Orange-Murker, hid-host (c)
+   2026 Anne Jan Brouwer. Among them, under other licences:
+   - Espressif's components for USB and the display panel, copyright (c)
+     Espressif Systems (Shanghai) CO LTD, under Apache-2.0;
+   - bmi270, copyright (c) 2025 Nicolai Electronics and (c) 2023 Bosch
+     Sensortec GmbH, under the BSD 3-Clause licence.
+
+6. ESP-IDF v6.0.2 (Espressif Systems) is under the Apache License 2.0, with
+   parts under MIT (FreeRTOS), BSD licences (the C library) and ISC. The
+   compiler's runtime libraries (libgcc, libstdc++) are under
+   GPL-3.0-or-later with the GCC Runtime Library Exception 3.1.
+
+The app links the engine, which is GPL-2.0-only, with ESP-IDF, most of which
+is under the Apache License 2.0; the Free Software Foundation and the Apache
+Software Foundation both describe these two licences as not compatible with
+each other.
+
+This port is not made or endorsed by the ForsakenX project, by Nightdive
+Studios or by the owners of Forsaken, to whom the name belongs.

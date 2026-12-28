@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Counts what the engine holds in the heap (-Wl,--wrap=malloc,...); not built with the address checks.
 #include <malloc.h>

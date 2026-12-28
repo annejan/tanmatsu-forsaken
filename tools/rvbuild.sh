@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: MIT
 # The engine and host/ with the badge's compiler, for the simulator of the badge's processor in a tanmatsu-lba2
 # checkout beside this one (tools/rvsim.c, tools/rvsys.c). ENGINE = the engine's source, OUT = a build folder.
 set -u

@@ -12,15 +12,22 @@ DEVICE ?= tanmatsu
 
 # Application metadata
 APP_SLUG ?= com.annejan.forsaken
-APP_TITLE ?= Forsaken test
+APP_TITLE ?= Forsaken
 APP_REVISION ?= 1
 APP_DIR ?= /int/apps/$(APP_SLUG)
 
 # Build parameters
+# RELEASE=1: no log or console (sdkconfigs/release, which keeps the way back to the launcher after a crash), in a build
+# folder of its own, with FORSAKEN_RELEASE defined. run.txt works in both.
+RELEASE ?= 0
+ifeq ($(RELEASE), 1)
+VARIANT := -release
+VARIANT_SDKCONFIG := ;sdkconfigs/release
+endif
 IDF_VERSION ?= v6.0.2
-BUILD ?= build/$(DEVICE)
-SDKCONFIG_DEFAULTS ?= sdkconfigs/general;sdkconfigs/$(DEVICE)
-SDKCONFIG ?= sdkconfig_$(DEVICE)
+BUILD ?= build/$(DEVICE)$(VARIANT)
+SDKCONFIG_DEFAULTS ?= sdkconfigs/general;sdkconfigs/$(DEVICE)$(VARIANT_SDKCONFIG)
+SDKCONFIG ?= sdkconfig_$(DEVICE)$(VARIANT)
 
 # SDK: a .IDF_PATH file, then ./esp-idf, then an EIM install
 IDF_PATH ?= $(shell if [ -f .IDF_PATH ]; then cat .IDF_PATH; elif [ -d "`pwd`/esp-idf" ]; then echo "`pwd`/esp-idf"; else echo '$(HOME)/.espressif/$(IDF_VERSION)/esp-idf'; fi)
@@ -40,7 +47,7 @@ else
 $(error "This port runs on the Tanmatsu only: DEVICE=tanmatsu")
 endif
 
-IDF_PARAMS := -B $(BUILD) -DDEVICE=$(DEVICE) -DSDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" -DSDKCONFIG=$(SDKCONFIG) -DIDF_TARGET=$(IDF_TARGET)
+IDF_PARAMS := -B $(BUILD) -DFORSAKEN_RELEASE=$(RELEASE) -DDEVICE=$(DEVICE) -DSDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" -DSDKCONFIG=$(SDKCONFIG) -DIDF_TARGET=$(IDF_TARGET)
 
 export IDF_PATH
 export IDF_TOOLS_PATH

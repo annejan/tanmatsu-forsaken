@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: MIT
 """Milliseconds a picture from the simulator's turn files: python3 rvsum.py <x.t> ...
 
 Price (tanmatsu-descent3, fitted on the badge): 1.31 cycles an instruction, 7 a miss of the first cache, 187 a line of

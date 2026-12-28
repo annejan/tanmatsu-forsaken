@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: MIT
 // What the badge's C library (newlib) does not have, included before every engine file
 #pragma once
 #include <stdint.h>

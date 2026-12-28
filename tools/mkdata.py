@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: MIT
 """Make the folder that the 1998 engine reads from the unpacked ForsakenEX.kpf of Forsaken Remastered.
 
     python3 -I tools/mkdata.py <unpacked kpf> <new folder>
+
+tools/mkcard.py does this and the two steps after it.
 
 All names become lower case. Textures become FTX1 files under the .png names that the engine asks for: 8 bits a
 pixel, 256 colours, at most 256x256 (host/render.c reads them). Sprite lists become .off files. What Remastered does
@@ -64,7 +68,10 @@ def font(name, glyphs, cell, sizes=None, above=False):
     """One page of 16 x n cells with a fixed-width font of this PC, frame i = glyphs[i]; above: the engine gives the lower edge"""
     rows = (len(glyphs) + 15) // 16
     page = Image.new("RGB", (16 * cell, max(pot(rows * cell), rows * cell)), 0)
-    f = ImageFont.truetype("/usr/share/fonts/truetype/DejaVuSansMono-Bold.ttf", cell - 1)
+    try:
+        f = ImageFont.truetype("DejaVuSansMono-Bold.ttf", cell - 1)  # Pillow looks here and in the system's font folders
+    except OSError:
+        sys.exit("The menus' letters need the font DejaVu Sans Mono Bold: install the DejaVu fonts, or put DejaVuSansMono-Bold.ttf in this folder.")
     d, boxes = ImageDraw.Draw(page), []
     for i, g in enumerate(glyphs):
         x, y = i % 16 * cell, i // 16 * cell
@@ -80,7 +87,7 @@ def font(name, glyphs, cell, sizes=None, above=False):
 
 # --- Everything that keeps its form ---
 for base, _, files in os.walk(SRC):
-    rel = os.path.relpath(base, SRC).lower()
+    rel = os.path.relpath(base, SRC).replace(os.sep, "/").lower()
     top = rel.split("/")[0]
     if top not in ("levels", "models", "bgobjects", "sounds", "textures"):
         continue

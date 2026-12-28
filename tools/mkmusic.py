@@ -27,6 +27,6 @@ for track in sorted({int(t) for _, t in levels}):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-threads", "2", "-i", "file:" + have[track], "-vn", "-map_metadata", "-1", "-map", "0:a:0",
                     "-ar", "22050", "-ac", "2", "-c:a", "libvorbis", "-q:a", "3", "-f", "ogg", "file:" + to], check=True)
     total += os.path.getsize(to)
-with open(os.path.join(out, "levels.txt"), "w") as f:
+with open(os.path.join(out, "levels.txt"), "w", newline="\n") as f:
     f.writelines(f"{name.lower()} {track}\n" for name, track in levels if int(track) in have)
 print(f"{out}: {len(levels)} missions and arenas, {total / 1e6:.1f} MB")

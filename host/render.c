@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: GPL-2.0-or-later
 // render.h in software: 16-bit colour, a 16-bit depth buffer (1/w, larger is nearer), textures of 8 bits a pixel,
 // texture x vertex colour, addition for what shines. It is made to see and to count what the game draws, and to price

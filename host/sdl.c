@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: GPL-2.0-or-later
 // SDL 1.2 without a window, a joystick or a clock of its own. HOST_KEYS names a file with lines "<picture> <down|up> <SDL key number> [character]".
 #include <SDL.h>
