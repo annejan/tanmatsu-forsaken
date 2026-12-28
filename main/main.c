@@ -58,6 +58,7 @@ void app_main(void) {
 
     // Never erase NVS here: the launcher's settings (WiFi) live in it.
     nvs_flash_init();
+    f_launcher_volumes();  // here: this stack is in internal memory, and no interrupt of the panel comes while the cache is off
 
     const bsp_configuration_t bsp_configuration = {
         .display =

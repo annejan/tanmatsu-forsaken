@@ -199,7 +199,7 @@ static void fill(int16_t* stereo, int frames) {
 // NVS reads the flash chip, and the cache is off in that time: a task with its stack in PSRAM, as the game's, must not
 // call it. tools/check-flash-calls.py looks for such calls after every link.
 static int volumes[2] = {75, 75};
-static void launcher_volumes(void) {
+void f_launcher_volumes(void) {
     nvs_handle_t h;
     uint8_t      v;
     if (nvs_open("system", NVS_READONLY, &h) != ESP_OK) {
@@ -368,7 +368,6 @@ static void game_main(void* arg) {
 }
 
 void f_tanmatsu_start(void) {
-    launcher_volumes();  // here: this stack is in internal memory
     heap_caps_register_failed_alloc_callback(alloc_failed);
     raise_key_tasks();
     f_input_start();
