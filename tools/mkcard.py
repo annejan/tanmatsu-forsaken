@@ -32,7 +32,7 @@ def is_music(name):
     return re.match(r"\d+_.*\.ogg$", name, re.I)
 
 
-# About 700 MB for the time of the work, beside the result and not in the system's folder for temporary files
+# About 1 GB for the time of the work, beside the result and not in the system's folder for temporary files
 with tempfile.TemporaryDirectory(prefix="forsaken-", dir=os.getcwd()) as work:
     if os.path.isfile(game) and not game.lower().endswith(".kpf"):
         if not zipfile.is_zipfile(game):

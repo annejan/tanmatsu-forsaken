@@ -62,7 +62,7 @@ By hand Bio-Lab ran at 25 / 20.
 ## The game's files
 
 `tools/mkcard.py` makes the folder for the SD card from your copy. It needs Python 3 with [Pillow](https://pypi.org/project/pillow/),
-the font DejaVu Sans Mono Bold (for the letters of the menus) and, for the music, [ffmpeg](https://ffmpeg.org/). It needs about 900 MB of
+the font DejaVu Sans Mono Bold (for the letters of the menus) and, for the music, [ffmpeg](https://ffmpeg.org/). It needs about 1.2 GB of
 disk space while it works. It does not change your copy.
 
 1. Get this repository: `git clone https://github.com/annejan/tanmatsu-forsaken`, or "Download ZIP" on its page.
