@@ -7,6 +7,7 @@
 //   EVERYWHERE=1     a player who is in all rooms: goes through each area that is on, takes the pickups with a trigger, bumps and shoots the doors.
 //                    It does not look whether a way leads there.
 //   TRIGS=a=1,b=2    sets variables at picture 100; VARS=1 prints all of them now and then
+//   LATE=1           the end does not count before all are dead or nothing has died for 2400 pictures: is the rest of the chain whole?
 //   STOP=1           leaves at the end of the mission, or when nothing has died for a long time
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +29,7 @@ static void places(void) {
     char p[300]; unsigned char b[56]; int i, bad = 0, miss = 0; short n; snprintf(p, sizeof p, "data/levels/%s/%s.nme", ShortLevelNames[LevelNum], ShortLevelNames[LevelNum]);
     FILE* f = fopen(p, "rb"); if (!f) { printf("KILL no %s\n", p); return; }
     fseek(f, 8, 0); fread(&n, 2, 1, f);
-    for (i = 0; i < n; i++) { fread(b, 56, 1, f); int t = b[2] | b[3] << 8; if (t >= 56) { miss++; if (Enemies[i].Used || Enemies[i].Alive || !(Enemies[i].Status & 4)) bad++; } else if (Enemies[i].Type != t || !Enemies[i].Used) bad++; }
+    for (i = 0; i < n; i++) { fread(b, 56, 1, f); int t = b[2] | b[3] << 8; t = EnemyTypeOfN64(t); if (t >= MAX_ENEMY_TYPES) { miss++; if (Enemies[i].Used || Enemies[i].Alive || !(Enemies[i].Status & 4)) bad++; } else if (Enemies[i].Type != t || !Enemies[i].Used) bad++; }
     fclose(f); printf("KILL %s: %d enemies, %d missing, %d in a wrong place\n", ShortLevelNames[LevelNum], n, miss, bad);
 }
 #include "trigarea.h"
@@ -55,4 +56,4 @@ void __wrap_ProcessEnemies(void) {
         else if (pic - last == 1200 / k * k || pic - last == 9000 / k * k) { int a = 0, m = 0; for (i = 0; i < NumInitEnemies; i++) { a += Enemies[i].Alive; m += !!(Enemies[i].Status & 4); } printf("KILL stands still at %d: %d of %d, asleep %d, missing not counted %d:", pic, NumKilledEnemies, NumInitEnemies, a, m); for (i = 0; i < NumInitEnemies; i++) if (Enemies[i].Alive || (Enemies[i].Status & 4)) printf(" %d", i); puts(""); fflush(stdout); if (getenv("STOP") && pic - last > 8000) _exit(0); }
     }
 }
-bool __wrap_HasLevelEnded(void) { bool r = __real_HasLevelEnded(); if (r && !ended++) { printf("KILL mission %s ends at picture %d, last kill %d, %d of %d\n", ShortLevelNames[level], pic, last, NumKilledEnemies, NumInitEnemies); fflush(stdout); if (getenv("STOP")) _exit(0); } return r; }
+bool __wrap_HasLevelEnded(void) { bool r = __real_HasLevelEnded(); if (r && getenv("LATE") && NumKilledEnemies < NumInitEnemies && pic - last < 2400) return false; if (r && !ended++) { printf("KILL mission %s ends at picture %d, last kill %d, %d of %d\n", ShortLevelNames[level], pic, last, NumKilledEnemies, NumInitEnemies); fflush(stdout); if (getenv("STOP")) _exit(0); } return r; }

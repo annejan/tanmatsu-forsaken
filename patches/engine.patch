@@ -493,7 +493,7 @@ index 388b30d..696d988 100755
  		// while were not at the end of the file
  		} while ( !feof( f ) );
 diff --git a/enemies.c b/enemies.c
-index c6386bf..ebe059e 100755
+index c6386bf..2dd9559 100755
 --- a/enemies.c
 +++ b/enemies.c
 @@ -68,8 +68,8 @@ extern	SHIPCONTROL control;
@@ -507,16 +507,337 @@ index c6386bf..ebe059e 100755
  extern	AIMDATA AimData;
  extern	BYTE	ChangeLevel_MyGameStatus;
  extern	FRAME_INFO	*	Exp_Header;
-@@ -4292,6 +4292,8 @@ bool PreLoadEnemies( void )
+@@ -177,9 +177,12 @@ int8_t * EnemyNames[] =	{
+ 	"LEADER_LazerBot",		// 50
+ 	"LEADER_Max",			// 51
+ 	"LEADER_AirMoble",		// 52
+-	"Fodder1"				// 53
++	"Fodder1",				// 53
+ 	"Boss_LittleGeek",		// 54
+ 	"Bike_FlyGirl",			// 55
++	"Ghost",				// 56
++	"ShieldTurret",			// 57
++	"Boss_Ramqan",			// 58
+ };
+ 
+ GUNTYPE	GunTypes[] = {
+@@ -437,9 +440,81 @@ GUNTYPE	GunTypes[] = {
+ 		SOLARISMISSILE,	//WeaponType
+ 		false,	//PreciseRotation
+ 	},
+-
+-
+-
++	// The N64 game's enemies: the values are those of Remastered's enemyGuns.txt, with the nearest weapons
++	// that this engine has
++	{//	GUN_ShieldTurret
++		3.00F,	//MaxTurnSpeed
++		0.060F,	//TurnAccell
++		0.060F,//TurnDecell
++		6.0F,	//ReloadTime
++		100.0F,	//BurstMasterTime
++		3,	 	//BurstMasterCount
++		3.0F,	//BurstAngle
++		-90.0F,	//XRotMin
++		30.0F,	//XRotMax
++		0.0F,	//YRotMin
++		0.0F,	//YRotMax
++		0.0F,		// Range
++		2,		//PowerLevel
++		false,	// false for Primary true for Secondary...
++		NME_PULSAR,	//WeaponType
++		false,	//PreciseRotation
++	},
++	// There: 20 shots, 5 apart, each of half the damage. The same damage in the same time
++	{//	GUN_RamqanBody
++		4.00F,	//MaxTurnSpeed
++		0.076F,	//TurnAccell
++		0.072F,//TurnDecell
++		10.0F,	//ReloadTime
++		400.0F,	//BurstMasterTime
++		10,	 	//BurstMasterCount
++		10.0F,	//BurstAngle
++		-45.0F,	//XRotMin
++		45.0F,	//XRotMax
++		0.0F,	//YRotMin
++		0.0F,	//YRotMax
++		0.0F,		// Range
++		2,		//PowerLevel
++		false,	// false for Primary true for Secondary...
++		NME_PULSAR,	//WeaponType
++		true,	//PreciseRotation
++	},
++	{//	GUN_RamqanLeft
++		4.00F,	//MaxTurnSpeed
++		0.076F,	//TurnAccell
++		0.072F,//TurnDecell
++		30.0F,	//ReloadTime
++		600.0F,	//BurstMasterTime
++		4,	 	//BurstMasterCount
++		80.0F,	//BurstAngle
++		-45.0F,	//XRotMin
++		45.0F,	//XRotMax
++		-45.0F,	//YRotMin
++		45.0F,	//YRotMax
++		0.0F,		// Range
++		2,		//PowerLevel
++		true,	// false for Primary true for Secondary...
++		SOLARISMISSILE,	//WeaponType
++		true,	//PreciseRotation
++	},
++	{//	GUN_RamqanRight
++		4.00F,	//MaxTurnSpeed
++		0.076F,	//TurnAccell
++		0.072F,//TurnDecell
++		100.0F,	//ReloadTime
++		900.0F,	//BurstMasterTime
++		1,	 	//BurstMasterCount
++		80.0F,	//BurstAngle
++		-45.0F,	//XRotMin
++		45.0F,	//XRotMax
++		-45.0F,	//YRotMin
++		45.0F,	//YRotMax
++		0.0F,		// Range
++		2,		//PowerLevel
++		true,	// false for Primary true for Secondary...
++		SCATTERMISSILE,	//WeaponType
++		true,	//PreciseRotation
++	},
+ };
+ 
+ //	bool	OnlyOnce = true;// Use this to display an enemy...
+@@ -923,6 +998,57 @@ FIREPOS	DummyFirePos = {
+ };
+ 
+ 
++// Remastered's firePos.txt has z up and y forward
++FIREPOS	ShieldTurretFirePos = {
++		2,
++		{
++			{ 31.59F, 136.18F, 120.00F },
++			{ -31.59F, 136.18F, 120.00F }
++		},
++		//Fire Dir
++		{
++			{ 0.0F , 0.0F, 1.0F },
++			{ 0.0F , 0.0F, 1.0F }
++		}
++};
++
++FIREPOS	RamqanFirePos = {
++		3,
++		{
++			{ 35.82F, 148.35F, 55.75F },
++			{ -35.82F, 148.35F, 55.75F },
++			{ 0.00F, 148.35F, 66.90F }
++		},
++		//Fire Dir
++		{
++			{ 0.0F , 0.0F, 1.0F },
++			{ 0.0F , 0.0F, 1.0F },
++			{ 0.0F , 0.0F, 1.0F }
++		}
++};
++
++FIREPOS	RamqanLeftFirePos = {
++		1,
++		{
++			{ -61.00F, 152.94F, 25.14F }
++		},
++		//Fire Dir
++		{
++			{ 0.0F , 0.0F, 1.0F }
++		}
++};
++
++FIREPOS	RamqanRightFirePos = {
++		1,
++		{
++			{ 61.00F, 152.94F, 25.14F }
++		},
++		//Fire Dir
++		{
++			{ 0.0F , 0.0F, 1.0F }
++		}
++};
++
+ VECTOR	PulseTurretAimPos = { ( 0.0F * GLOBAL_SCALE ), ( 40.0F * GLOBAL_SCALE ), ( -60.0F * GLOBAL_SCALE ) };
+ VECTOR	BeamTurretAimPos = { ( 0.0F * GLOBAL_SCALE ), ( -80.0F * GLOBAL_SCALE ), ( 0.0F * GLOBAL_SCALE ) };
+ VECTOR	SnubTurretAimPos = { ( 0.0F * GLOBAL_SCALE ), ( 50.0F * GLOBAL_SCALE ), ( 0.0F * GLOBAL_SCALE ) };
+@@ -947,6 +1073,11 @@ VECTOR	Avatar3AimPos = { ( -200.0F * GLOBAL_SCALE ), ( 220.0F * GLOBAL_SCALE ),
+ VECTOR	Avatar4AimPos = { ( 360.0F * GLOBAL_SCALE ), ( 220.0F * GLOBAL_SCALE ), ( 880.0F * GLOBAL_SCALE ) };
+ VECTOR	Avatar5AimPos = { ( -360.0F * GLOBAL_SCALE ), ( 220.0F * GLOBAL_SCALE ), ( 1120.0F * GLOBAL_SCALE ) };
+ 
++VECTOR	ShieldTurretAimPos = { 0.00F, 136.18F, 0.00F };
++VECTOR	RamqanAimPos = { 0.00F, 148.35F, 64.00F };
++VECTOR	RamqanLeftAimPos = { -61.00F, 152.94F, 64.00F };
++VECTOR	RamqanRightAimPos = { 61.00F, 152.94F, 64.00F };
++
+ VECTOR	DummyAimPos = { 0.0F, 0.0F, 0.0F };
+ 
+ ENEMY_TYPES	EnemyTypes[ MAX_ENEMY_TYPES ]
+@@ -3752,6 +3883,150 @@ ENEMY_TYPES	EnemyTypes[ MAX_ENEMY_TYPES ]
+ 		(20.0F * 60.0F),			// float	RetreatTime;					//  how long will I Run away..
+ 	}
+ },				// 55 FlyGirl
++	// Three enemies of the N64 game that Remastered's missions have and this engine did not. The values are those of
++	// Remastered's n64Enemies.txt. Its avoid values are chances: 0.6 there is 1 / ( 1 - 0.6 ) here. Its Ramqan
++	// jumps along its path; here nothing can jump, so it flies along it, level, as the Avatar does.
++	{	"n64/ghost.mx",
++		YES_STEALTH_MODE,
++		NOT_LEVEL_SPECIFIC,
++		SPHERECOLLISION,
++		-1,
++		NULL,
++		&DummyFirePos,
++		&DummyAimPos,
++		ENEMY_CONTROLTYPE_FLY_AI,
++		AIMODE_FOLLOWPATH,
++		0,			// u_int16_t	NumOfGuns;			// How many Guns do I Have???
++		{GUN_Pulse},	// u_int16_t	GunType;			// What type of gun???
++		{&DummyFirePos},
++		{&DummyAimPos},
++		0.06F,		// TurnRateAccell
++		0.0611F,	// TurnRateDecell
++		2.925F,		// MaxTurnRate
++		0.06F,		// MoveRateAccell
++		0.0611F,	// MoveRateDecell
++		6.0F,		// MaxMoveRate
++		80.0F,		// Viewcone
++		256.0F,		// float	MinRange;			// minimum range I can dogfight at...
++		1024.0F,		// float	MaxRange;			// maximum range I can dogfight at...
++		80,		// Shield
++		45.0F,		//	float	MoveRestrictClearTime;
++		75.0F,		//	float	Radius;
++		24.0F,		//	float	PrimaryFireRate;
++		30.0F,		//	float	SecondaryFireRate;
++		2,		//	int16_t	PowerLevel;
++		NME_PULSAR,		//	BYTE	PrimaryWeaponType;			// which Primaryt weapon do I Fire...
++		NO_SECONDARY,		//	BYTE	SecondaryWeaponType;		// which Primaryt weapon do I Fire...
++		{
++			AI_BEHAVIOUR_ATTACK_ONSITE | AI_BEHAVIOUR_LEAVENETWORK | AI_BEHAVIOUR_NOFRIENDLYFIRE | AI_BEHAVIOUR_WEAPONKNOWLEDGE | AI_BEHAVIOUR_ATTACKMINES | AI_BEHAVIOUR_AVOIDMINES | AI_BEHAVIOUR_AVOID_PRIMARY | AI_BEHAVIOUR_AVOID_SECONDARY | AI_BEHAVIOUR_ANTICIPATE_MOVE | AI_BEHAVIOUR_CLOAK | AI_BEHAVIOUR_ATTACK_FIND,
++			0.0F,		// float	Anticipate_Move;
++			1024.0F,		// float	NetworkRange;
++			2.5F,		// Avoid_Primary
++			2.0F,		// Avoid_Secondary
++			0.0F,		// Avoid_Mines
++			60.0F,		// float	IdleTime;
++			0.0F,		// float	ScanTime;
++			20.0F,		// float	ThinkTime;
++			4096.0F,		// float	ThinkRange;
++			1024.0F,		// float	HearRange;
++			10240.0F,		// float	BlindSearchTime;
++			1200.0F,		// float	RetreatTime;
++		}
++	},				// 56 Ghost
++	{	"n64/shieldturret.cob",
++		NO_STEALTH_MODE,
++		NOT_LEVEL_SPECIFIC,
++		SPHERECOLLISION,
++		-1,
++		&PulseTurretSeqs[ 0 ],
++		&DummyFirePos,
++		&DummyAimPos,
++		ENEMY_CONTROLTYPE_TURRET_AI,
++		AIMODE_IDLE,
++		1,			// u_int16_t	NumOfGuns;			// How many Guns do I Have???
++		{GUN_ShieldTurret},	// u_int16_t	GunType;			// What type of gun???
++		{&ShieldTurretFirePos},
++		{&ShieldTurretAimPos},
++		0.065F,		// TurnRateAccell
++		0.0611F,	// TurnRateDecell
++		2.625F,		// MaxTurnRate
++		0.065F,		// MoveRateAccell
++		0.0611F,	// MoveRateDecell
++		10.0F,		// MaxMoveRate
++		360.0F,		// Viewcone
++		512.0F,		// float	MinRange;			// minimum range I can dogfight at...
++		8192.0F,		// float	MaxRange;			// maximum range I can dogfight at...
++		256,		// Shield
++		30.0F,		//	float	MoveRestrictClearTime;
++		220.0F,		//	float	Radius;
++		7.0F,		//	float	PrimaryFireRate;
++		30.0F,		//	float	SecondaryFireRate;
++		2,		//	int16_t	PowerLevel;
++		NME_PULSAR,		//	BYTE	PrimaryWeaponType;			// which Primaryt weapon do I Fire...
++		NO_SECONDARY,		//	BYTE	SecondaryWeaponType;		// which Primaryt weapon do I Fire...
++		{
++			0,
++			0.4F,		// float	Anticipate_Move;
++			0.0F,		// float	NetworkRange;
++			0.0F,		// Avoid_Primary
++			0.0F,		// Avoid_Secondary
++			0.0F,		// Avoid_Mines
++			1.0F,		// float	IdleTime;
++			0.0F,		// float	ScanTime;
++			1.0F,		// float	ThinkTime;
++			4096.0F,		// float	ThinkRange;
++			2048.0F,		// float	HearRange;
++			600.0F,		// float	BlindSearchTime;
++			1200.0F,		// float	RetreatTime;
++		}
++	},				// 57 ShieldTurret
++	{	"n64/ramqan.cob",
++		NO_STEALTH_MODE,
++		NOT_LEVEL_SPECIFIC,
++		SPHERECOLLISION,
++		-1,
++		NULL,
++		&DummyFirePos,
++		&DummyAimPos,
++		ENEMY_CONTROLTYPE_FLY_AI,
++		AIMODE_FOLLOWPATH,
++		3,			// u_int16_t	NumOfGuns;			// How many Guns do I Have???
++		{GUN_RamqanBody,GUN_RamqanLeft,GUN_RamqanRight},	// u_int16_t	GunType;			// What type of gun???
++		{&RamqanFirePos,&RamqanLeftFirePos,&RamqanRightFirePos},
++		{&RamqanAimPos,&RamqanLeftAimPos,&RamqanRightAimPos},
++		0.065F,		// TurnRateAccell
++		0.0611F,	// TurnRateDecell
++		2.625F,		// MaxTurnRate
++		0.065F,		// MoveRateAccell
++		0.0611F,	// MoveRateDecell
++		5.5F,		// MaxMoveRate
++		360.0F,		// Viewcone
++		512.0F,		// float	MinRange;			// minimum range I can dogfight at...
++		4096.0F,		// float	MaxRange;			// maximum range I can dogfight at...
++		15000,		// Shield
++		30.0F,		//	float	MoveRestrictClearTime;
++		250.0F,		//	float	Radius;
++		20.0F,		//	float	PrimaryFireRate;
++		30.0F,		//	float	SecondaryFireRate;
++		2,		//	int16_t	PowerLevel;
++		NO_PRIMARY,		//	BYTE	PrimaryWeaponType;			// which Primaryt weapon do I Fire...
++		NO_SECONDARY,		//	BYTE	SecondaryWeaponType;		// which Primaryt weapon do I Fire...
++		{
++			AI_BEHAVIOUR_ATTACK_ONSITE | AI_BEHAVIOUR_ATTACK_FIND | AI_BEHAVIOUR_ICANTPITCH | AI_BEHAVIOUR_NOBOB,
++			0.8F,		// float	Anticipate_Move;
++			0.0F,		// float	NetworkRange;
++			0.0F,		// Avoid_Primary
++			0.0F,		// Avoid_Secondary
++			0.0F,		// Avoid_Mines
++			120.0F,		// float	IdleTime;
++			1.0F,		// float	ScanTime;
++			1.0F,		// float	ThinkTime;
++			32768.0F,		// float	ThinkRange;
++			32768.0F,		// float	HearRange;
++			32768.0F,		// float	BlindSearchTime;
++			1200.0F,		// float	RetreatTime;
++		}
++	},				// 58 Ramqan
+ 
+ };
+ 
+@@ -4292,6 +4567,9 @@ bool PreLoadEnemies( void )
  			fread( &Formationlink, sizeof( int16_t ), 1, fp );
  			fread( &GenerationDelay, sizeof( float ), 1, fp );
  
++			ModelNum = EnemyTypeOfN64( ModelNum );
 +			if( ModelNum >= MAX_ENEMY_TYPES ) continue; // Remastered: enemies of the N64 game
 +
  			if( EnemyTypes[ ModelNum ].ModelFilename[ 0 ] )
  			{
  
-@@ -4305,7 +4307,7 @@ bool PreLoadEnemies( void )
+@@ -4305,7 +4583,7 @@ bool PreLoadEnemies( void )
  
  						if( DupModel != (u_int16_t) -1 )
  						{
@@ -525,7 +846,7 @@ index c6386bf..ebe059e 100755
  						}
  						else
  						{
-@@ -4349,7 +4351,7 @@ bool PreLoadEnemies( void )
+@@ -4349,7 +4627,7 @@ bool PreLoadEnemies( void )
  
  							if( DupModel != (u_int16_t) -1 )
  							{
@@ -534,15 +855,16 @@ index c6386bf..ebe059e 100755
  							}
  							else
  							{
-@@ -4503,6 +4505,7 @@ bool LoadEnemies( void )
+@@ -4503,6 +4781,8 @@ bool LoadEnemies( void )
  			fread( &Formationlink, sizeof( int16_t ), 1, fp );
  			fread( &GenerationDelay, sizeof( float ), 1, fp );
  
++			EnemyType = EnemyTypeOfN64( EnemyType );
 +			if( EnemyType >= MAX_ENEMY_TYPES ) { if( getenv( "HOST_CHECK" ) ) fprintf( stderr, "SKIP type %d mod %d\n", EnemyType, (int16_t) TriggerMod ); KeepMissingEnemy( GenType, TriggerMod, GenerationDelay ); continue; } // Remastered: enemies of the N64 game
  			ModelNum = EnemyType;
  
  			if( (EnemyType != ENEMY_Boss_Exogenon) || (Exogenon_Num_StartPos == 0) )
-@@ -4610,12 +4613,12 @@ bool LoadEnemies( void )
+@@ -4610,12 +4890,12 @@ bool LoadEnemies( void )
  					{
  						if( ModelNames[ ModelNum ].DoIMorph )
  						{
@@ -557,7 +879,51 @@ index c6386bf..ebe059e 100755
  							MaximizeBoundingBox( &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
  						}
  					}
-@@ -5315,8 +5318,8 @@ ENEMY * InitOneEnemy( u_int16_t GenType, VECTOR * Pos, VECTOR * Dir, VECTOR * Up
+@@ -4737,6 +5017,7 @@ bool LoadEnemies( void )
+ 							break;
+ 
+ 						case ENEMY_PulseTurret:
++						case ENEMY_ShieldTurret:
+ 							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
+ 							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
+ 							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+@@ -5061,11 +5342,35 @@ bool LoadEnemies( void )
+ 							}
+ 							break;
+ 
++						case ENEMY_Boss_Ramqan:
++							// The body turns on the hips and tips on the spine; the two cannons are the
++							// body's first two children, which have no model of their own
++							Enemy->Object.UserContComps[ 0 ] = GetCompObjAddress( 10, 1, Comp );
++							Enemy->Object.UserContComps[ 1 ] = GetCompObjAddress( 11, 1, Comp );
++							TempComp = GetCompObjAddress( 12, 1, Comp );
++							if( TempComp && TempComp->NumChildren >= 2 )
++							{
++								Enemy->Object.UserContComps[ 3 ] = &TempComp->Children[ 1 ];
++								Enemy->Object.UserContComps[ 5 ] = &TempComp->Children[ 0 ];
++							}
++							for( CompCount = 0; CompCount < 6; CompCount++ )
++							{
++								TempComp = Enemy->Object.UserContComps[ CompCount ];
++								if( !TempComp ) continue;
++								TempComp->UserControl = true;
++								GetCompObjAxis( TempComp );
++								if( CompCount & 1 ) { TempComp->UserAxis.x = -1.0F; TempComp->UserAxis.y = 0.0F; }
++								else { TempComp->UserAxis.x = 0.0F; TempComp->UserAxis.y = 1.0F; }
++								TempComp->UserAxis.z = 0.0F;
++							}
++							break;
++
+ 						case ENEMY_Boss_Nukecrane:
+ 						case ENEMY_Supressor:
+ 						case ENEMY_MineSweeper:
+ 						case ENEMY_Swarm:
+ 						case ENEMY_Shade:
++						case ENEMY_Ghost:
+ 						case ENEMY_MineLayer:
+ 						case ENEMY_Hunter:
+ 							break;
+@@ -5315,8 +5620,8 @@ ENEMY * InitOneEnemy( u_int16_t GenType, VECTOR * Pos, VECTOR * Dir, VECTOR * Up
  
  				if( ModelNames[ Models[ ModelIndex ].ModelNum ].DoIMorph )
  				{
@@ -568,7 +934,7 @@ index c6386bf..ebe059e 100755
  					{
  						Models[ ModelIndex ].Func = MODFUNC_ProcessSpotFX;
  						SetupModelSpotFX( ModelIndex );
-@@ -5324,8 +5327,8 @@ ENEMY * InitOneEnemy( u_int16_t GenType, VECTOR * Pos, VECTOR * Dir, VECTOR * Up
+@@ -5324,8 +5629,8 @@ ENEMY * InitOneEnemy( u_int16_t GenType, VECTOR * Pos, VECTOR * Dir, VECTOR * Up
  				}
  				else
  				{
@@ -579,11 +945,24 @@ index c6386bf..ebe059e 100755
  					{
  						Models[ ModelIndex ].Func = MODFUNC_ProcessSpotFX;
  						SetupModelSpotFX( ModelIndex );
-@@ -5578,6 +5581,70 @@ void ProcessEnemies( void )
+@@ -5578,6 +5883,83 @@ void ProcessEnemies( void )
  KilledInAI:
  		Enemy = NextEnemy;
  	}
 +	ProcessMissingEnemies();
++}
++
++// The number that Remastered's missions give to an enemy of the N64 game, as a type of this engine. The rest
++// ( Manmech, CargoDrone, Maldroid, Enforcer, DreadNaught ) stay missing.
++u_int16_t EnemyTypeOfN64( u_int16_t Type )
++{
++	switch( Type )
++	{
++		case 102:	return ENEMY_Boss_Ramqan;
++		case 103:	return ENEMY_ShieldTurret;
++		case 108:	return ENEMY_Ghost;
++		default:	return Type;
++	}
 +}
 +
 +/*===================================================================
@@ -650,7 +1029,7 @@ index c6386bf..ebe059e 100755
  }
  
  /*===================================================================
-@@ -5652,6 +5719,14 @@ void EnableEnemy( u_int16_t EnemyIndex )
+@@ -5652,6 +6034,14 @@ void EnableEnemy( u_int16_t EnemyIndex )
  
  		if( Enemy != NULL )
  		{
@@ -665,11 +1044,50 @@ index c6386bf..ebe059e 100755
  			if( !Enemy->Alive || (Enemy->Status & ENEMY_STATUS_Enable) )
  			{
  				return;
+@@ -7908,6 +8298,9 @@ static int read_EnemyType( FILE *f, char *last_token )
+ 		{"ENEMY_Fodder1", 			 ENEMY_Fodder1 } ,
+ 		{"ENEMY_Boss_LittleGeek",	ENEMY_Boss_LittleGeek },
+ 		{"ENEMY_Bike_FlyGirl",      ENEMY_Bike_FlyGirl } ,  		 	
++		{"ENEMY_Ghost",				ENEMY_Ghost } ,
++		{"ENEMY_ShieldTurret",		ENEMY_ShieldTurret } ,
++		{"ENEMY_Boss_Ramqan",		ENEMY_Boss_Ramqan } ,
+ 	};
+ 
+ 	if ( fscanf( f, " %80s", last_token ) == 1 )
+@@ -8467,6 +8860,7 @@ bool DamageEnemy( ENEMY * Enemy , float Damage , VECTOR * ImpactPoint , VECTOR *
+ 		if(	Enemy->Type == 	ENEMY_Boss_Metatank ||
+ 			Enemy->Type == 	ENEMY_Boss_BigGeek	||
+ 			Enemy->Type == 	ENEMY_Boss_Avatar	||
++			Enemy->Type == 	ENEMY_Boss_Ramqan	||
+ 			Enemy->Type == 	ENEMY_Boss_FleshMorph ||
+ 			Enemy->Type == 	ENEMY_Boss_Exogenon	 ||
+ 			Enemy->Type == 	ENEMY_Boss_LittleGeek )
 diff --git a/enemies.h b/enemies.h
-index 421b4db..7645c94 100755
+index 421b4db..fbdb1e5 100755
 --- a/enemies.h
 +++ b/enemies.h
-@@ -335,6 +335,7 @@ enum
+@@ -247,6 +247,9 @@ enum
+ 	ENEMY_Fodder1,				// 53
+ 	ENEMY_Boss_LittleGeek,		// 54
+ 	ENEMY_Bike_FlyGirl,			// 55
++	ENEMY_Ghost,				// 56	// the N64 game's, see EnemyTypeOfN64()
++	ENEMY_ShieldTurret,			// 57
++	ENEMY_Boss_Ramqan,			// 58
+ 	
+ 	ENEMY_LAST,					//	This one should allways be last!!!
+ 
+@@ -268,6 +271,10 @@ enum
+ 	GUN_MetaTankMain,		// 11
+ 	GUN_Avatar,				// 12
+ 	GUN_Avatar2,			// 13
++	GUN_ShieldTurret,		// 14
++	GUN_RamqanBody,			// 15
++	GUN_RamqanLeft,			// 16
++	GUN_RamqanRight,		// 17
+ };
+ 
+ 
+@@ -335,10 +342,11 @@ enum
  #define	ENEMY_STATUS_Nothing	0
  #define	ENEMY_STATUS_Enable		1
  #define	ENEMY_STATUS_Generating	2
@@ -677,10 +1095,16 @@ index 421b4db..7645c94 100755
  
  #define	FIRSTENEMYMODEL			0 //MODEL_BeamTurret
  #define	MAXENEMIES				256
-@@ -366,6 +367,9 @@ void KillUsedEnemy( ENEMY * Object );
+-#define	MAX_ENEMY_TYPES			56
++#define	MAX_ENEMY_TYPES			59
+ 
+ #define	YES_STEALTH_MODE		true
+ #define	NO_STEALTH_MODE			false
+@@ -366,6 +374,10 @@ void KillUsedEnemy( ENEMY * Object );
  
  bool PreLoadEnemies( void );
  bool LoadEnemies( void );
++u_int16_t EnemyTypeOfN64( u_int16_t Type );
 +void KeepMissingEnemy( u_int16_t GenType, u_int16_t TriggerMod, float GenerationDelay );
 +void ProcessMissingEnemies( void );
 +bool AllEnemiesDead( void );
@@ -1039,7 +1463,7 @@ index 2f97924..00c72be 100755
  		fclose( fp );
  		return true;
 diff --git a/loadsave.h b/loadsave.h
-index 867b415..eb6255d 100755
+index 867b415..207548a 100755
 --- a/loadsave.h
 +++ b/loadsave.h
 @@ -14,7 +14,7 @@
@@ -1047,7 +1471,7 @@ index 867b415..eb6255d 100755
  #define SAVEGAMEPIC_EXTENSION	".PPM"
  
 -#define	LOADSAVE_VERSION_NUMBER	5
-+#define	LOADSAVE_VERSION_NUMBER	6	// 6: missing enemies keep their places. An older save is refused.
++#define	LOADSAVE_VERSION_NUMBER	7	// 6: missing enemies keep their places. 7: three of their types are there. An older save is refused.
  
  /*
   * fn prototypes
@@ -1177,7 +1601,7 @@ index 652fadf..e459c09 100755
  
  			if ( Mloadheader->Group[group].colour_cell_pnt[i] )
 diff --git a/models.c b/models.c
-index 33335cb..559318d 100755
+index 33335cb..d70eb0f 100755
 --- a/models.c
 +++ b/models.c
 @@ -47,7 +47,7 @@ extern	MLOADHEADER		Mloadheader;
@@ -1259,7 +1683,36 @@ index 33335cb..559318d 100755
  	FirstModelUsed = (u_int16_t) -1;
  	FirstModelFree = 0;
  	
-@@ -803,13 +844,15 @@ bool PreInitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME *NamePnt ) // bjd
+@@ -772,6 +813,22 @@ void OnceOnlyInitModel( void )
+ 	}
+ }
+ 
++// An enemy that can hide has a second model, the see-through one, whose name is the first's with an S before it.
++// The N64 game's have none in the data ( Remastered does it with a shader ): the same file is loaded again for it.
++static bool SeeThroughCopy( const char * Name )
++{
++	return !strncmp( Name, "Sn64", 4 );
++}
++
++static void MakeSeeThrough( MXLOADHEADER * Header )
++{
++	int	group, execbuf;
++
++	for( group = 0; group < Header->num_groups; group++ )
++		for( execbuf = 0; execbuf < Header->Group[ group ].num_execbufs; execbuf++ )
++			Header->Group[ group ].exec_type[ execbuf ] |= HASTRANSPARENCIES;
++}
++
+ /*===================================================================
+ 	Procedure	:	Pre-Init models
+ 	Input		:	LPDIRECT3DDEVICE	Direct 3D Device
+@@ -798,18 +855,20 @@ bool PreInitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME *NamePnt ) // bjd
+ 				}
+ 				else
+ 				{
+-					sprintf( &TempFilename[0], "data\\models\\%s", NamePnt->Name );
++					sprintf( &TempFilename[0], "data\\models\\%s", SeeThroughCopy( NamePnt->Name ) ? &NamePnt->Name[ 1 ] : NamePnt->Name );
+ 				}
  
  				Get_Ext( NamePnt->Name, &Ext[ 0 ] );
  
@@ -1276,7 +1729,7 @@ index 33335cb..559318d 100755
  				}
  				else
  				{
-@@ -819,7 +862,7 @@ bool PreInitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME *NamePnt ) // bjd
+@@ -819,7 +878,7 @@ bool PreInitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME *NamePnt ) // bjd
  
  //						DebugPrintf( "PreLoading MXA File %s\n", &TempFilename[ 0 ] );
  
@@ -1285,7 +1738,7 @@ index 33335cb..559318d 100755
  
  						if( !PreMxaload( &TempFilename[0], MxaModelHeaders, i, NamePnt->LevelSpecific ) ) return false;	// the model and visipoly data
  					}
-@@ -865,35 +908,35 @@ bool InitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt) // bjd
+@@ -865,35 +924,36 @@ bool InitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt) // bjd
  				{
  //					DebugPrintf( "Loading MXA File %s\n", &TempFilename[ 0 ] );
  
@@ -1318,6 +1771,7 @@ index 33335cb..559318d 100755
 -					if( !Mxload( &TempFilename[0] , &ModelHeaders[i] , NamePnt->Panel, NamePnt->StoreTriangles) ) return false;	// the model and visipoly data
 -					ModelHeaders[i].LOD = NamePnt->LOD;
 +					if( !Mxload( &TempFilename[0] , &(*ModelHeaders[i]) , NamePnt->Panel, NamePnt->StoreTriangles) ) return false;	// the model and visipoly data
++					if( SeeThroughCopy( NamePnt->Name ) ) MakeSeeThrough( &(*ModelHeaders[i]) );
 +					(*ModelHeaders[i]).LOD = NamePnt->LOD;
  
  					TopLeft = TempVector;
@@ -1339,7 +1793,7 @@ index 33335cb..559318d 100755
  				}
  			}
  
-@@ -1018,20 +1061,20 @@ void KillAttachedSoundFX( u_int16_t i )
+@@ -1018,20 +1078,20 @@ void KillAttachedSoundFX( u_int16_t i )
  		case MODFUNC_ProcessSpotFX:
  			if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  			{
@@ -1368,7 +1822,7 @@ index 33335cb..559318d 100755
  				}
  			}
  
-@@ -1081,20 +1124,20 @@ void KillAttachedSpotFX( u_int16_t i )
+@@ -1081,20 +1141,20 @@ void KillAttachedSpotFX( u_int16_t i )
  		case MODFUNC_ProcessSpotFX:
  			if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  			{
@@ -1397,7 +1851,7 @@ index 33335cb..559318d 100755
  				}
  			}
  
-@@ -1174,11 +1217,11 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1174,11 +1234,11 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  							/*
  							if ( NamePnt[ i ].DoIMorph )
  							{
@@ -1411,7 +1865,7 @@ index 33335cb..559318d 100755
  								Msg("MakeTranslucent() returned false");
  
  							TempMatrix = MATRIX_Identity;
-@@ -1193,7 +1236,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1193,7 +1253,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  							MatrixTranspose( &Models[ i ].Mat, &Models[ i ].InvMat );
  
  							
@@ -1420,7 +1874,7 @@ index 33335cb..559318d 100755
  							//	CurrentGroup, CurrentExecBuf, CurrentVert, 1.0F );
  
  							if ( BikeExpanded )
-@@ -1254,7 +1297,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1254,7 +1314,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  
  					}
  
@@ -1429,7 +1883,7 @@ index 33335cb..559318d 100755
  				
  					TempWorld._11 = Models[i].InvMat._11;
  					TempWorld._12 = Models[i].InvMat._12;
-@@ -1282,7 +1325,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1282,7 +1342,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  					// TODO - BEEF UP LOD LEVEL HANDLING (read notes bellow)
  
  					// set ModelNum = 0 bellow for best lod level
@@ -1438,7 +1892,7 @@ index 33335cb..559318d 100755
  					
  					// should probably add a switch to completely disable this...
  
-@@ -1290,7 +1333,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1290,7 +1350,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  					temp = DistanceVector2Vector( &Models[i].Pos, &CurrentCamera.Pos ); 
  		
  					// this is for objects that dont' support diff lod values like in title room
@@ -1447,7 +1901,7 @@ index 33335cb..559318d 100755
  					{
  						ModelNum = 0;
  					}
-@@ -1310,10 +1353,10 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1310,10 +1370,10 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  							temp2 = ( temp + ( ( (float) NumPickupsPerGroup[ group ] ) * ( 128.0F * GLOBAL_SCALE ) ) );
  								
  							// wtf is this?
@@ -1460,7 +1914,7 @@ index 33335cb..559318d 100755
  							}
  							else
  							{
-@@ -1321,9 +1364,9 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1321,9 +1381,9 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  								ModelNum = (u_int16_t) ( temp2 / (distance*GLOBAL_SCALE )  );
  
  								// make sure we don't select a value larger than acceptable
@@ -1472,7 +1926,7 @@ index 33335cb..559318d 100755
  								}
  							}
  						}
-@@ -1342,7 +1385,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1342,7 +1402,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  						{
  							if( ( Models[i].Flags & MODFLAG_StealthOffset ) && ( Models[i].Flags & MODFLAG_Stealth ) )
  							{
@@ -1481,7 +1935,7 @@ index 33335cb..559318d 100755
  								{
  									Msg( "ModelDisp() InterpFrames() Failed\n" );
  									return false;
-@@ -1350,7 +1393,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1350,7 +1410,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  							}
  							else
  							{
@@ -1490,7 +1944,7 @@ index 33335cb..559318d 100755
  								{
  									Msg( "ModelDisp() InterpFrames() Failed\n" );
  									return false;
-@@ -1363,17 +1406,17 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1363,17 +1423,17 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  							x2 = x1;
  
  #ifndef FINAL_RELEASE
@@ -1511,7 +1965,7 @@ index 33335cb..559318d 100755
  												Models[i].Red, Models[i].Green, Models[i].Blue, 0 , r , g , b);
  							}else if( Models[i].Flags & MODFLAG_RealLight )
  							{
-@@ -1381,7 +1424,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1381,7 +1441,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  								TempMatrix._41 = Models[i].Pos.x;
  								TempMatrix._42 = Models[i].Pos.y;
  								TempMatrix._43 = Models[i].Pos.z;
@@ -1520,7 +1974,7 @@ index 33335cb..559318d 100755
  							}
  
  							if( Models[i].Flags & MODFLAG_Stealth )
-@@ -1392,7 +1435,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1392,7 +1452,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  								}
  								else
  								{
@@ -1529,7 +1983,7 @@ index 33335cb..559318d 100755
  								}
  
  								if( !LightMxaModel( ModelNum, &Models[i].Pos, (float) Models[i].Red, (float) Models[i].Green, (float) Models[i].Blue, 255.0F ) ) DoDisplay = false;
-@@ -1403,7 +1446,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1403,7 +1463,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  								!( Models[i].Flags & MODFLAG_AmbientLight ) &&
  								!( Models[i].Flags & MODFLAG_Original ) )
  							{
@@ -1538,7 +1992,7 @@ index 33335cb..559318d 100755
  							}
  
  							//DebugPrintf("display = '%d', mip number = '%d', name = '%s'\n",
-@@ -1412,7 +1455,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1412,7 +1472,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  							if( DoDisplay )
  							{
  								//count++;
@@ -1547,7 +2001,7 @@ index 33335cb..559318d 100755
  								{
  									Msg( "ModelDisp() ExecuteMxaloadHeader for %s Failed\n", &ModelNames[ Models[i].ModelNum ].Name[ 0 ] );
  #ifdef NEW_LIGHTING
-@@ -1434,14 +1477,14 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1434,14 +1494,14 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  							x2 = x1;
  
  #ifndef FINAL_RELEASE
@@ -1564,7 +2018,7 @@ index 33335cb..559318d 100755
  												Models[i].Red, Models[i].Green, Models[i].Blue, 0 , r , g , b);
  							}else if( Models[i].Flags & MODFLAG_RealLight )
  							{
-@@ -1449,7 +1492,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1449,7 +1509,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  								TempMatrix._41 = Models[i].Pos.x;
  								TempMatrix._42 = Models[i].Pos.y;
  								TempMatrix._43 = Models[i].Pos.z;
@@ -1573,7 +2027,7 @@ index 33335cb..559318d 100755
  									Models[i].Radius, &TempMatrix );
  							}
  
-@@ -1461,7 +1504,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1461,7 +1521,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  								}
  								else
  								{
@@ -1582,7 +2036,7 @@ index 33335cb..559318d 100755
  								}
  
  								if( !LightMxModel( ModelNum, &Models[i].Pos, (float) Models[i].Red, (float) Models[i].Green, (float) Models[i].Blue, 255.0F ) ) DoDisplay = false;
-@@ -1474,7 +1517,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
+@@ -1474,7 +1534,7 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
  							if( DoDisplay )
  							{
  								//count++;
@@ -1591,7 +2045,7 @@ index 33335cb..559318d 100755
  								{
  									Msg( "ModelDisp() ExecuteMxloadHeader for %s Failed\n",
  										&ModelNames[ Models[i].ModelNum ].Name[ 0 ] );
-@@ -1523,12 +1566,13 @@ bool ReleaseTitleModels( )
+@@ -1523,12 +1583,13 @@ bool ReleaseTitleModels( )
  			{
  				if( TitleModelSet[i].DoIMorph )
  				{
@@ -1607,7 +2061,7 @@ index 33335cb..559318d 100755
  			}
  		}
  		else break;
-@@ -1551,12 +1595,13 @@ bool ReleaseModels( )
+@@ -1551,12 +1612,13 @@ bool ReleaseModels( )
  			{
  				if( ModelNames[i].DoIMorph )
  				{
@@ -1623,7 +2077,7 @@ index 33335cb..559318d 100755
  			}
  		}
  		else break;
-@@ -2250,20 +2295,20 @@ void ProcessModels( void )
+@@ -2250,20 +2312,20 @@ void ProcessModels( void )
  
  					if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  					{
@@ -1652,7 +2106,7 @@ index 33335cb..559318d 100755
  						}
  					}
  
-@@ -2714,20 +2759,20 @@ void ProcessModels( void )
+@@ -2714,20 +2776,20 @@ void ProcessModels( void )
  
  					if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  					{
@@ -1681,7 +2135,7 @@ index 33335cb..559318d 100755
  						}
  					}
  
-@@ -3171,7 +3216,7 @@ bool TintModel( u_int16_t Model, float RF, float GF, float BF, float TF )
+@@ -3171,7 +3233,7 @@ bool TintModel( u_int16_t Model, float RF, float GF, float BF, float TF )
  	MXLOADHEADER	*		DstMloadheader;
  	COLOR				Colour;
  
@@ -1690,7 +2144,7 @@ index 33335cb..559318d 100755
  
  	Colour = RGBA_MAKE( (u_int8_t) RF, (u_int8_t) GF, (u_int8_t) BF, (u_int8_t) TF );
  	if( !Colour ) return false;
-@@ -3644,7 +3689,7 @@ bool ShadeModel( u_int16_t Model, MATRIX * Matrix, float ZTrans, float Range )
+@@ -3644,7 +3706,7 @@ bool ShadeModel( u_int16_t Model, MATRIX * Matrix, float ZTrans, float Range )
  	float					RF, GF, BF, TF;
  	VECTOR					TempPoint;
  
@@ -1699,7 +2153,7 @@ index 33335cb..559318d 100755
  
  	for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
  	{
-@@ -3739,7 +3784,7 @@ bool LightModel( u_int16_t Model, VECTOR * Pos )
+@@ -3739,7 +3801,7 @@ bool LightModel( u_int16_t Model, VECTOR * Pos )
  	return true;
  #endif
  
@@ -1708,7 +2162,7 @@ index 33335cb..559318d 100755
  
  	LightPnt = FirstLightVisible;
  	
-@@ -3842,7 +3887,7 @@ bool LightModel2( u_int16_t Model, VECTOR * Pos )
+@@ -3842,7 +3904,7 @@ bool LightModel2( u_int16_t Model, VECTOR * Pos )
  	return true;
  #endif
  
@@ -1717,7 +2171,7 @@ index 33335cb..559318d 100755
  
  	LightPnt = FirstLightVisible;
  	
-@@ -3947,7 +3992,7 @@ bool LightMxModel( u_int16_t Model, VECTOR * Pos, float RF, float GF, float BF,
+@@ -3947,7 +4009,7 @@ bool LightMxModel( u_int16_t Model, VECTOR * Pos, float RF, float GF, float BF,
  	return true;
  #endif
  
@@ -1726,7 +2180,7 @@ index 33335cb..559318d 100755
  
  	if( DstMloadheader->state == true )
  	{
-@@ -4054,7 +4099,7 @@ bool LightMxaModel( u_int16_t Model, VECTOR * Pos, float RF, float GF, float BF,
+@@ -4054,7 +4116,7 @@ bool LightMxaModel( u_int16_t Model, VECTOR * Pos, float RF, float GF, float BF,
  	return true;
  #endif
  
@@ -1735,7 +2189,7 @@ index 33335cb..559318d 100755
  
  	if( DstMloadheader->state == true )
  	{
-@@ -5502,20 +5547,20 @@ void SetupModelSpotFX( u_int16_t i )
+@@ -5502,20 +5564,20 @@ void SetupModelSpotFX( u_int16_t i )
  
  	if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  	{
@@ -1764,7 +2218,7 @@ index 33335cb..559318d 100755
  		}
  	}
  
-@@ -5912,7 +5957,7 @@ void RefreshModel( u_int16_t model )
+@@ -5912,7 +5974,7 @@ void RefreshModel( u_int16_t model )
  	VECTOR point;
  	MATRIX Mat_R;
  
@@ -1773,7 +2227,7 @@ index 33335cb..559318d 100755
  
  	BuildRotMatrix( Models[ model ].Rot.x, Models[ model ].Rot.y, Models[ model ].Rot.z, &Mat_R);
  	
-@@ -6273,20 +6318,20 @@ bool ReinitSpotFXSFX( u_int16_t i )
+@@ -6273,20 +6335,20 @@ bool ReinitSpotFXSFX( u_int16_t i )
  
  	if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  	{
@@ -1802,7 +2256,7 @@ index 33335cb..559318d 100755
  		}
  	}
  
-@@ -6373,6 +6418,7 @@ void SetShipsVisibleFlag( void )
+@@ -6373,6 +6435,7 @@ void SetShipsVisibleFlag( void )
  	}
  }
  
@@ -1810,7 +2264,7 @@ index 33335cb..559318d 100755
  /*===================================================================
  	Procedure	:	Enable and Disable Models dependant on
  				:	Level/Game mode
-@@ -6383,7 +6429,24 @@ void EnableRelavantModels( MODELNAME * ModelNamesPtr )
+@@ -6383,7 +6446,24 @@ void EnableRelavantModels( MODELNAME * ModelNamesPtr )
  {
  	if( !ModelNamesPtr ) return;
  	if( ModelNamesPtr != &ModelNames[0] ) return;
@@ -1835,7 +2289,7 @@ index 33335cb..559318d 100755
  	if( ( ChangeLevel_MyGameStatus == STATUS_SinglePlayer ) ||
  		( ChangeLevel_MyGameStatus == STATUS_PostStartingSinglePlayer ) ||
  		( ChangeLevel_MyGameStatus == STATUS_TitleLoadGamePostStartingSinglePlayer) )
-@@ -6487,20 +6550,20 @@ void KillAllBikeEngines( void )
+@@ -6487,20 +6567,20 @@ void KillAllBikeEngines( void )
  			case MODFUNC_ProcessSpotFX:
  				if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  				{
