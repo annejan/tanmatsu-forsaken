@@ -158,7 +158,7 @@ What was done, each step compared by the sum of all 13,154 pictures of a walk th
 | Code of a flight in PSRAM (0.6 MB) | | not in the simulator; about 6 ms by the fitted price |
 
 With the fitted prices, which give the first build's numbers back (48 / 37 and 19 / 15), the new build comes to **54 / 41 in `vol2` and 26 / 19 in `biolab`** without sound. This is
-an estimate until it ran. Drawing the pixels is now the largest part of `biolab`: 53 ms of one core against 24 for all the rest.
+an estimate until it ran: its first build stopped at the start (`NOTES.md`), before any picture of a flight. Drawing the pixels is now the largest part of `biolab`: 53 ms of one core against 24 for all the rest.
 
 **Loading** took 18 s (`vol2`) and 36 s (`biolab`). Both together opened 940 files, 528 of them again (one of them 30 times), and read 13.5 MB in small pieces (measured on the PC); the processor needs
 under a second for the start. Now the whole folder `data` can be one file, `data.fpk` (`tools/mkpack.py`): one open, reads of whole files into aligned memory, small files stay

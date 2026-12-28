@@ -1,7 +1,7 @@
 # Notes: Forsaken on the Tanmatsu
 
-State on 2026-12-28: the first build ran on a badge, two missions, without a fault (`SCOUT.md`, "On the badge"). The build after it, with sound, code in PSRAM and the data in one
-file, has not run on one.
+State on 2026-12-28: the first build ran on a badge, two missions, without a fault (`SCOUT.md`, "On the badge"). The build after it (fded8fe), with sound, code in PSRAM and the data in one
+file, stopped 0.5 s after the start: the game's task has its stack in PSRAM and read the launcher's volume from NVS. `app_main` reads it now. The build with that change has not run on a badge.
 
 ## The build for the badge
 
@@ -14,6 +14,8 @@ file, has not run on one.
   the game, the triangles, the bands on each core, the wait and the panel; every 10 s the free memory and the panel's late refreshes.
 - Sound starts at the launcher's volume, one for the speaker and one for headphones; the volume keys change it by 5 for this run only. On the speaker both sides are mixed to one.
 - The code of a flight and the rasteriser run from PSRAM (`main/psram_code`). A function there must not run before the app's first constructor; menus, files and `port/app` stay in flash.
+- The game's task must not read or write the flash chip (NVS, `esp_partition_*`, `esp_flash_*`): its stack is in PSRAM. `tools/check-flash-calls.py` follows the calls from `game_main`
+  after every link and stops the build at such a way. It does not see calls through tables of pointers.
 - The free memory is never asked by a walk through the heap: that made blue flashes in Descent 3.
 
 ## The badge's files on the PC
@@ -100,3 +102,9 @@ An enemy that the engine lacks fires a trigger when it dies: `starship`, `muniti
 - ESP-IDF 6 declares `funopen()` of its picolibc with `int (*)(void*, char*, int)`, not as picolibc's own header has it. Source: `components/forsaken/port/f_pack.c`. Badge: no, build only. Belongs: scaffold/toolchain.md.
 - An address checker at the end of a test can swallow the test's own last line on stdout: write failures to stderr. Source: `tests/`. Badge: no. Belongs: diagnostics.md.
 - AddressSanitizer stops at its first error by default. With `halt_on_error=0` and `-fsanitize=undefined` beside it, the write to ship 255 came out. Source: `host/port/build.sh`, `patches/engine.patch` (`primary.c`). Badge: no. Belongs: scaffold.md.
+- A task with its stack in PSRAM must not call NVS, nor anything else that sends a command to the flash chip: the cache is off in that time, and ESP-IDF stops with an assert in `cache_utils.c`
+  ("Illegal instruction" in the crash record, SP at 0x48...). Plain reads of constants in flash are no such command. The PC build cannot show it. Read the launcher's volume in `app_main` and hand it on. Source: `work/slot-result` crash record of build fded8fe,
+  `components/forsaken/port/app/f_app.c`, launcher_volumes(). Badge: yes, the crash; the change has not run there yet. Belongs: storage-memory.md, audio.md, scaffold.
+- Such calls can be found on the PC in half a second: read `objdump -d` as a graph of calls, start at the task's function, look for `nvs_*`, `esp_partition_*` and `esp_flash_*`. On the build that crashed it prints
+  `game_main > forsaken_main > InitView > InitializeSound > sound_init > f_host_sound > nvs_open`. As a step after the link it stops the build. The same graph shows if IRAM code uses code or static data in PSRAM. Calls through tables of pointers stay unseen.
+  Source: `tools/check-flash-calls.py`, `CMakeLists.txt`. Badge: no. Belongs: scaffold, storage-memory.md.

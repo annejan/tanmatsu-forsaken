@@ -195,7 +195,9 @@ static void fill(int16_t* stereo, int frames) {
     }
 }
 
-// The launcher keeps a volume for the speaker and one for headphones: the game starts with them and does not change them
+// The launcher keeps a volume for the speaker and one for headphones: the game starts with them and does not change them.
+// NVS reads the flash chip, and the cache is off in that time: a task with its stack in PSRAM, as the game's, must not
+// call it. tools/check-flash-calls.py looks for such calls after every link.
 static int volumes[2] = {75, 75};
 static void launcher_volumes(void) {
     nvs_handle_t h;
@@ -248,7 +250,6 @@ bool f_host_sound(void (*mix)(int16_t* stereo, int frames)) {
     bool in = false;
     bsp_input_read_action(BSP_INPUT_ACTION_TYPE_AUDIO_JACK, &in);
     atomic_store(&phones, in);
-    launcher_volumes();
     tpk_audio_set_volume(volumes[in]);
     const esp_err_t e = tpk_audio_start(fill);
     ESP_LOGI(TAG, "Sound: %s", esp_err_to_name(e));
@@ -367,6 +368,7 @@ static void game_main(void* arg) {
 }
 
 void f_tanmatsu_start(void) {
+    launcher_volumes();  // here: this stack is in internal memory
     heap_caps_register_failed_alloc_callback(alloc_failed);
     raise_key_tasks();
     f_input_start();

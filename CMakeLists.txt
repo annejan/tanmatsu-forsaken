@@ -13,3 +13,8 @@ idf_build_get_property(python PYTHON)
 target_link_options(${exe} PRIVATE "-T" "${f_code_script}")
 set_property(TARGET ${exe} APPEND PROPERTY LINK_DEPENDS ${f_code_script} ${f_code_fill})
 add_custom_command(TARGET ${exe} POST_BUILD COMMAND ${python} ${f_code_fill} $<TARGET_FILE:${exe}> VERBATIM)
+
+# A task with its stack in PSRAM must not read the flash chip: the build ends here when the game's task can come to such a call
+set(f_calls ${CMAKE_CURRENT_LIST_DIR}/tools/check-flash-calls.py)
+set_property(TARGET ${exe} APPEND PROPERTY LINK_DEPENDS ${f_calls})
+add_custom_command(TARGET ${exe} POST_BUILD COMMAND ${python} ${f_calls} ${CMAKE_OBJDUMP} $<TARGET_FILE:${exe}> game_main VERBATIM)
