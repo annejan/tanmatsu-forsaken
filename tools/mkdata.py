@@ -60,8 +60,8 @@ def off(page, boxes):
     return b
 
 
-def font(name, glyphs, cell, sizes=None):
-    """One page of 16 x n cells with a fixed-width font of this PC, frame i = glyphs[i]"""
+def font(name, glyphs, cell, sizes=None, above=False):
+    """One page of 16 x n cells with a fixed-width font of this PC, frame i = glyphs[i]; above: the engine gives the lower edge"""
     rows = (len(glyphs) + 15) // 16
     page = Image.new("RGB", (16 * cell, max(pot(rows * cell), rows * cell)), 0)
     f = ImageFont.truetype("/usr/share/fonts/truetype/DejaVuSansMono-Bold.ttf", cell - 1)
@@ -72,7 +72,8 @@ def font(name, glyphs, cell, sizes=None):
             d.rectangle((x, y, x + cell - 2, y + cell - 2), fill=(255, 255, 255))
         elif g != " ":
             d.text((x + cell // 2, y + cell // 2), g, fill=(255, 255, 255), font=f, anchor="mm")
-        boxes.append((x / page.width, y / page.height, (x + cell) / page.width, (y + cell) / page.height, *(sizes(i) if sizes else (cell, cell)), 0, 0))
+        w, h = sizes(i) if sizes else (cell, cell)
+        boxes.append((x / page.width, y / page.height, (x + cell) / page.width, (y + cell) / page.height, w, h, 0, -h if above else 0))
     put(f"textures/{name}.png", ftx(page))
     put(f"offsets/{name}.off", off(name + ".bmp", boxes))
 
@@ -162,7 +163,7 @@ for c in range(33, 123):
 t[70:74] = "<>^v"
 # large, medium and small letters; the last ones are the spaces
 sizes = [(13, 16), (10, 13), (7, 10)]
-font("f512x384", t * 3 + [" "] * 34, 16, lambda i: sizes[i // 74] if i < 222 else (7, 10))
+font("f512x384", t * 3 + [" "] * 34, 16, lambda i: sizes[i // 74] if i < 222 else (7, 10), above=True)
 
 # --- Lists of levels ---
 info = open(os.path.join(SRC, "defs/mapInfo.txt"), errors="replace").read()

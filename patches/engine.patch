@@ -579,6 +579,25 @@ index c6386bf..c44e792 100755
  					{
  						Models[ ModelIndex ].Func = MODFUNC_ProcessSpotFX;
  						SetupModelSpotFX( ModelIndex );
+diff --git a/file.c b/file.c
+index eae2ae5..32a6d3f 100644
+--- a/file.c
++++ b/file.c
+@@ -110,7 +110,14 @@ int folder_exists( char *pathspec, ... )
+ bool File_Exists( char * str )
+ {
+ 	char * path = convert_path(str);
++#ifdef FORSAKEN_PORT	// the names of all sounds are asked for at each start of a level
++	int f_sound_there( const char * path );
++	int rval = f_sound_there( path );
++	if ( rval < 0 )
++		rval = (access( path, 0 ) == 0);
++#else
+ 	int rval  = (access( path, 0 ) == 0);
++#endif
+ 	DebugPrintf("file: check exists '%s' = %s\n",
+ 		path, (rval)?"exits":"missing");
+ 	return rval;
 diff --git a/main.c b/main.c
 index 7ef8157..9c3ef51 100644
 --- a/main.c
@@ -1896,10 +1915,22 @@ index e020664..788d807 100755
  	{
  		MinesCopy[ Player ][ i ].Owner = (u_int16_t) -1;
 diff --git a/sfx.c b/sfx.c
-index 9e4e71a..1395c1c 100755
+index 9e4e71a..5b395ad 100755
 --- a/sfx.c
 +++ b/sfx.c
-@@ -1164,7 +1164,7 @@ int16_t ReturnSFXIndex( char *file )
+@@ -469,7 +469,11 @@ sound_source_t * sound_source_create( char *file, int sfxnum )
+ {
+ 	sound_buffer_t * buffer;
+ 	if(!file) return NULL;
++#ifdef FORSAKEN_PORT	// by its file: a number has up to 16 variants, and all played the first one that was loaded
++	buffer = sound_load(file);
++#else
+ 	buffer = sound_buffer_create(file,sfxnum);
++#endif
+ 	if(!buffer)
+ 	{
+ 		DebugPrintf("sound: failed to create sound buffer %s for sfx %d\n",
+@@ -1164,7 +1168,7 @@ int16_t ReturnSFXIndex( char *file )
  		// if still not flags...
  		if ( !found )
  		{
@@ -1908,6 +1939,16 @@ index 9e4e71a..1395c1c 100755
  			return -1;
  		}
  	}
+@@ -1894,6 +1898,9 @@ void DestroySound( int flags )
+ 			sound_buffers[i] = NULL;
+ 		}
+ 	}
++#ifdef FORSAKEN_PORT
++	sound_destroy();	// all samples; sound_init() makes nothing twice
++#endif
+ 
+ 	bSoundEnabled = false;
+ }
 diff --git a/ships.c b/ships.c
 index 6169518..3388332 100755
 --- a/ships.c
@@ -1961,7 +2002,7 @@ index 4ac1621..ac19435 100755
  
  /*===================================================================
 diff --git a/title.c b/title.c
-index 71d8063..1894cfa 100755
+index 71d8063..2f0193e 100755
 --- a/title.c
 +++ b/title.c
 @@ -205,7 +205,7 @@ extern	FMPOLY			FmPolys[MAXNUMOF2DPOLYS];
@@ -2294,24 +2335,7 @@ index 71d8063..1894cfa 100755
  
  	if (!(FSLockVertexBuffer(&DstMloadheader->Group[ Group ].renderObject[ExecBuf], &DstlpD3DLVERTEX)))
  	{
-@@ -12571,6 +12619,16 @@ void InitScreenFonts (void)
- 		TextLookup[font][(u_int8_t)'ñ'] = 69 + offset; 
- 		TextLookup[font][(u_int8_t)'Ñ'] = 69 + offset;
- 		TextLookup[font][(u_int8_t)'ß'] = TextLookup[font][(u_int8_t)'B'];
-+
-+		// The code here gives letters the place of their lower edge, for boxes, bars and the cursor as well, but the font
-+		// of Remastered's data hangs them below it
-+		for (i=0; Title_Fonts_Header && i<256; i++)
-+		{
-+			BIT_INFO *bit = Title_Fonts_Header->Bit_Info + (int16_t)TextLookup[font][i];
-+			OFF_INFO *off = Title_Fonts_Header->Off_Info + bit->startbit;
-+			if ( TextLookup[font][i] && off->yoff == 0 )
-+				off->yoff = -Title_Fonts_Header->Box_Info[ off->box & 0x0fff ].ysize;
-+		}
- 		
- /*
-   128  Ç ( 199 )  144  É ( 201 )  160  á ( 225 )   
-@@ -12977,15 +13035,15 @@ void GetTVCoords( POLY *poly, float zoffset )
+@@ -12977,15 +13025,15 @@ void GetTVCoords( POLY *poly, float zoffset )
  	int g, e, vert;
  	LPLVERTEX VertPtr;
  
@@ -2332,7 +2356,7 @@ index 71d8063..1894cfa 100755
  					
  					switch( vert )
  					{
-@@ -14054,7 +14112,7 @@ void MenuItemBackFromError ( MENUITEM *Item )
+@@ -14054,7 +14102,7 @@ void MenuItemBackFromError ( MENUITEM *Item )
  	CheckMenuTimer();
  	for (i = 0; i < ErrorMoveBackBy; i++)
  	{
@@ -2341,7 +2365,7 @@ index 71d8063..1894cfa 100755
  		{
  			MenuBack();
  			CheckMenuTimer();
-@@ -14772,7 +14830,7 @@ void AfterSpecialMessage( MENUITEM *Item )
+@@ -14772,7 +14820,7 @@ void AfterSpecialMessage( MENUITEM *Item )
  
  	ReleaseView();
  	MyGameStatus = STATUS_Title;

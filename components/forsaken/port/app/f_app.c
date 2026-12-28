@@ -22,6 +22,10 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "freertos/timers.h"
+#include "bsp/audio.h"
+#include "bsp/input.h"
+#include "nvs.h"
+#include "tpk_audio.h"
 #include "tpk_crashlog.h"
 #include "tpk_display.h"
 #include "tpk_sdlog.h"
@@ -172,6 +176,102 @@ bool f_host_picture_busy(const uint16_t* rgb565) {
     return tpk_display_picture_busy(rgb565);
 }
 
+// ---- Sound ----
+static SemaphoreHandle_t sound_lock;
+static TaskHandle_t      files_task;
+static _Atomic(void (*)(void)) files_work;
+static bool sound_on;
+static atomic_bool phones;
+static void (*sound_fill)(int16_t* stereo, int frames);
+static void fill(int16_t* stereo, int frames) {
+    sound_fill(stereo, frames);
+    if (tpk_audio_get_volume() == 0) {  // the codec's lowest step is not promised to be silent
+        memset(stereo, 0, (size_t)frames * 4);
+    } else if (!atomic_load(&phones)) {  // one speaker: both sides, or a sound from one side could be missing
+        for (int i = 0; i < frames * 2; i += 2) {
+            stereo[i] = stereo[i + 1] = (int16_t)((stereo[i] + stereo[i + 1]) >> 1);
+        }
+    }
+}
+
+// The launcher keeps a volume for the speaker and one for headphones: the game starts with them and does not change them
+static int volumes[2] = {75, 75};
+static void launcher_volumes(void) {
+    nvs_handle_t h;
+    uint8_t      v;
+    if (nvs_open("system", NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    for (int i = 0; i < 2; i++) {
+        if (nvs_get_u8(h, i ? "hp.volume" : "speaker.volume", &v) == ESP_OK) {
+            volumes[i] = v > 100 ? 100 : v;
+        }
+    }
+    nvs_close(h);
+}
+static void sound_way(void) {
+    const bool p = atomic_load(&phones);
+    bsp_audio_set_amplifier(!p);
+    tpk_audio_set_volume(volumes[p]);
+    ESP_LOGI(TAG, "Volume %d, %s", tpk_audio_get_volume(), p ? "headphones" : "speaker");
+}
+void f_sound_jack(bool in) {
+    atomic_store(&phones, in);
+    if (sound_on) {
+        sound_way();
+    }
+}
+void f_sound_volume(int change) {
+    const bool p = atomic_load(&phones);
+    if (sound_on) {
+        const int v = volumes[p] + change;
+        volumes[p]  = v < 0 ? 0 : v > 100 ? 100 : v;
+        sound_way();
+    }
+}
+static void files_main(void* arg) {
+    (void)arg;
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        atomic_load(&files_work)();
+    }
+}
+bool f_host_sound(void (*mix)(int16_t* stereo, int frames)) {
+    sound_fill = mix;
+    sound_lock = xSemaphoreCreateMutex();
+    // Above the drawing (4), which can fill core 1; it mostly waits for the card
+    if (sound_lock == NULL || xTaskCreatePinnedToCore(files_main, "f-sounds", 6144, NULL, 5, &files_task, 1) != pdPASS) {
+        ESP_LOGE(TAG, "No memory: no sound");
+        return false;
+    }
+    bool in = false;
+    bsp_input_read_action(BSP_INPUT_ACTION_TYPE_AUDIO_JACK, &in);
+    atomic_store(&phones, in);
+    launcher_volumes();
+    tpk_audio_set_volume(volumes[in]);
+    const esp_err_t e = tpk_audio_start(fill);
+    ESP_LOGI(TAG, "Sound: %s", esp_err_to_name(e));
+    sound_on = e == ESP_OK;
+    if (sound_on) {
+        sound_way();
+    }
+    return sound_on;
+}
+void f_host_sound_lock(bool on) {
+    if (sound_lock == NULL) {
+        return;
+    }
+    if (on) {
+        xSemaphoreTake(sound_lock, portMAX_DELAY);
+    } else {
+        xSemaphoreGive(sound_lock);
+    }
+}
+void f_host_sound_work(void (*work)(void)) {
+    atomic_store(&files_work, work);
+    xTaskNotifyGive(files_task);
+}
+
 // Blocks that are zero, as a fresh one mostly is on a PC: the engine may count on it.
 void* __real_malloc(size_t size);
 void* __wrap_malloc(size_t size) {
@@ -258,8 +358,8 @@ static void game_main(void* arg) {
     f_host_memory(&m);
     ESP_LOGI(TAG, "Starting the engine: PSRAM %u free, internal %u free", m.psram, m.internal);
     tpk_sdlog_flush();
-    static char* argv[] = {"forsaken", "-NoSFX", NULL};
-    f_host_exit(forsaken_main(2, argv));
+    static char* argv[] = {"forsaken", NULL};
+    f_host_exit(forsaken_main(1, argv));
 }
 
 void f_tanmatsu_start(void) {
@@ -297,6 +397,9 @@ void f_tanmatsu_quit(void) {
         esp_timer_start_once(timer, QUIT_TIMEOUT_US);
     }
     tpk_sdlog_flush();
+    if (sound_on) {  // a restart while the codec plays can leave a light blue screen
+        tpk_audio_stop();
+    }
     if (panel_on) {
         tpk_display_stats_t t;
         tpk_display_get_stats(&t);

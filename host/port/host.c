@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: MIT
 //
-// The app's side of f_host.h on a PC: no window, no sound; a clock that moves with the pictures; keys, pad and mouse from
+// The app's side of f_host.h on a PC: no window; sound to a file; a clock that moves with the pictures; keys, pad and mouse from
 // a script. PORT_SCRIPT=<file> has lines "<picture> <what> <name> [<how many pictures>]":
 //   60 key enter        10 key up 20        60 pad a        60 padtap a, 60 keytap enter (down and up between two pictures)
 //   60 axis rx 30000    60 mouse 10 5       60 shot title   60 power      900 quit
@@ -36,10 +36,6 @@ void     f_host_log(const char* line) {
     fprintf(stderr, "%d: %s%s", picture, line, n && line[n - 1] == '\n' ? "" : "\n");
 }
 void f_host_message(const char* text) { fprintf(stderr, "%d: MESSAGE %s\n", picture, text); }
-void f_host_exit(int code) {
-    fprintf(stderr, "%d: EXIT %d\n", picture, code);
-    exit(code);
-}
 // The heap in use and the most so far, in place of what is free: without ASAN only (host/port/build.sh wraps malloc)
 static size_t heap_now, heap_most;
 #ifdef COUNT_HEAP
@@ -69,6 +65,10 @@ void f_host_memory(f_memory_t* m) {
     memset(m, 0, sizeof(*m));
     m->psram = heap_now, m->psram_lowest = heap_most;
 }
+void f_host_exit(int code) {
+    fprintf(stderr, "%d: EXIT %d, heap at most %u kB, now %u\n", picture, code, (unsigned)(heap_most / 1000), (unsigned)(heap_now / 1000));
+    exit(code);
+}
 void* f_host_fast_memory(size_t n) {
     n       = (n + 63) & ~(size_t)63;
     void* p = aligned_alloc(64, n);
@@ -92,20 +92,26 @@ void __wrap_tpk_raster_draw(const tpk_raster_list_t* l, tpk_raster_band_t* b, in
     __real_tpk_raster_draw(l, b, next, to);
     mark(133);
 }
+#ifdef SOUND_PRICE
+#define PRICE(k)
+#else
+#define PRICE(k) mark(k)
+#endif
 bool __real_draw_object(void* o);
 bool __wrap_draw_object(void* o) {
-    mark(134);
+    PRICE(134);
     const bool r = __real_draw_object(o);
-    mark(135);
+    PRICE(135);
     return r;
 }
 bool __real_draw_2d_object(void* o);
 bool __wrap_draw_2d_object(void* o) {
-    mark(134);
+    PRICE(134);
     const bool r = __real_draw_2d_object(o);
-    mark(135);
+    PRICE(135);
     return r;
 }
+int   __wrap_f_sound_there(const char* path) { return -1; }  // the simulator has no folders to read
 char* host_getenv(const char* name);  // from the file host.env (host/badge_libc.c)
 #define getenv host_getenv
 #else
@@ -120,6 +126,34 @@ void f_host_other_core_start(void (*work)(void*), void* arg) {
 }
 void f_host_other_core_wait(void) { pthread_join(other, NULL); }
 #endif
+
+// The sound of each picture is made when the picture is asked for. PORT_WAV=<file> keeps it.
+static void (*sound_fill)(int16_t*, int);
+bool f_host_sound(void (*fill)(int16_t*, int)) { sound_fill = fill; return true; }
+void f_host_sound_lock(bool on) {}
+void f_host_sound_work(void (*work)(void)) { work(); }
+static void sound_of_a_picture(void) {
+    static int16_t s[1024];
+    static FILE*   wav;
+    static int     left;
+    if (sound_fill == NULL) {
+        return;
+    }
+#ifndef __riscv
+    static bool asked;
+    if (!asked && getenv("PORT_WAV") != NULL && (wav = fopen(getenv("PORT_WAV"), "wb")) != NULL) {
+        static const uint8_t head[44] = "RIFF\xff\xff\xff\x7fWAVEfmt \x10\0\0\0\1\0\2\0\x44\xac\0\0\x10\xb1\2\0\4\0\x10\0data\xdb\xff\xff\x7f";
+        fwrite(head, 1, 44, wav);
+    }
+    asked = true;
+#endif
+    for (left += step_ms * 441 / 10; left >= 512; left -= 512) {
+        sound_fill(s, 512);
+        if (wav != NULL) {
+            fwrite(s, 4, 512, wav);
+        }
+    }
+}
 
 static int W, H;
 bool f_host_panel(uint16_t** b, int n, int w, int h) {
@@ -258,10 +292,19 @@ bool f_host_leaving(void) {
 void f_host_show(const uint16_t* p) {
     read_script();
 #ifdef __riscv
+#ifdef SOUND_PRICE  // the price of the mixer, in the place of the triangles
+    mark(134);
+    sound_of_a_picture();
+    mark(135);
     mark(131);
+#else
+    mark(131);
+    sound_of_a_picture();
+#endif
     picture++;
     mark(130);
 #else
+    sound_of_a_picture();
     picture++;
 #endif
     ms += step_ms;

@@ -16,6 +16,9 @@ void f_tanmatsu_quit(void);   // back to the launcher from any task; does not re
 void f_screen_show(const char* message, const char* footer);
 void f_screen_end(void);
 
+void f_sound_jack(bool in);  // headphones
+void f_sound_volume(int change);
+
 void f_input_start(void);
 void f_input_stop(void);
 void f_input_log(void);  // for the heartbeat

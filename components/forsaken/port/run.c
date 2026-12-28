@@ -23,6 +23,7 @@
 #include "new3d.h"
 #include "quat.h"
 #include "bsp.h"
+#include "f_sound.h"
 #include "compobjects.h"
 #include "bgobjects.h"
 #include "object.h"
@@ -102,6 +103,18 @@ static void find_missions(void) {
 }
 
 // ---- How fast ----
+static void sound_log(void) {
+    static f_sound_stats_t old;
+    f_sound_stats_t        a;
+    f_sound_stats(&a);
+    const unsigned frames = (unsigned)(a.frames - old.frames);
+    f_log("sound: codec %u Hz | mixing %.2f ms of each 10, longest block %.2f ms | most %u playing, %u heard | %u kB, at most %u | %u plays, %u files read, "
+          "%.0f ms each, longest %u ms, %u thrown out | %u blocks limited",
+          a.rate, frames ? (a.mix_us - old.mix_us) * .441f / frames : 0, a.longest_mix_us / 1000.0f, a.most_playing, a.most_heard, a.bytes / 1000,
+          a.most_bytes / 1000, a.plays, a.loads, a.loads ? a.load_us / 1000.0f / a.loads : 0, a.longest_load_us / 1000, a.thrown_out, (unsigned)a.limited);
+    old = a;
+}
+
 #define STEPS 400  // of half a millisecond
 static uint16_t steps[STEPS + 1];
 static uint32_t of_mission, worst_us, most, lost_pictures;
@@ -122,6 +135,7 @@ static void     mission_done(const char* what) {
     }
     f_log("SPEED %s: %u pictures; %.1f a second in the middle one (%.1f ms), %.1f in the slowest tenth (%.1f ms), longest %.1f ms; most triangles %u, %u pictures lost some",
           what, (unsigned)of_mission, 1000 / half, half, 1000 / tenth, tenth, worst_us / 1000.0f, (unsigned)most, (unsigned)lost_pictures);
+    sound_log();
     memset(steps, 0, sizeof(steps));
     of_mission = worst_us = most = lost_pictures = 0;
 }
@@ -141,6 +155,10 @@ static void each_second(int64_t now, int64_t from, unsigned pictures, unsigned t
           triangles / pictures, lost ? ", SOME LOST" : "", m.psram / 1000, m.psram_lowest / 1000, m.internal / 1000);
     was        = s;
     render_was = render_us;
+    static int seconds;
+    if (++seconds % 5 == 0) {
+        sound_log();
+    }
 }
 
 static void measure(void) {

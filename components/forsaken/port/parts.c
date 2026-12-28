@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // In place of Lua (which only kept the settings), ENet with the list of network games, and OpenAL: the settings in a
-// text file, no network, no sound yet.
+// text file, no network; the sound is in f_sound.c.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,7 +12,6 @@
 #include "file.h"
 #include "main.h"
 #include "net.h"
-#include "sound.h"
 #include "util.h"
 
 void f_log(const char* format, ...) {
@@ -166,22 +165,3 @@ int  games_index_at(char* n) { return 0; }
 const char* games_port_at(int i) { return ""; }
 const char* games_name_at(int i) { return ""; }
 const char* games_ip_at(int i) { return ""; }
-
-// ---- No sound yet: the game runs with -NoSFX ----
-bool sound_init(void) { return true; }
-void sound_destroy(void) {}
-bool sound_listener_position(float x, float y, float z) { return true; }
-bool sound_listener_velocity(float x, float y, float z) { return true; }
-bool sound_listener_orientation(float a, float b, float c, float d, float e, float f) { return true; }
-sound_buffer_t* sound_load(char* file) { return NULL; }
-sound_source_t* sound_source(sound_buffer_t* b) { return NULL; }
-bool sound_is_playing(sound_source_t* s) { return false; }
-void sound_play(sound_source_t* s) {}
-void sound_play_looping(sound_source_t* s) {}
-void sound_stop(sound_source_t* s) {}
-void sound_release_source(sound_source_t* s) {}
-void sound_release_buffer(sound_buffer_t* b) {}
-void sound_set_pitch(sound_source_t* s, float f) {}
-void sound_volume(sound_source_t* s, long v) {}
-void sound_pan(sound_source_t* s, long p) {}
-void sound_position(sound_source_t* s, float x, float y, float z, float a, float b) {}

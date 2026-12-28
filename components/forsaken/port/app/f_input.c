@@ -211,7 +211,13 @@ static void on_navigation(const bsp_input_event_args_navigation_t* nav) {
         case BSP_INPUT_NAVIGATION_KEY_SPACE_L: send_key(F_KEY_SPACE_L, nav->state); break;
         case BSP_INPUT_NAVIGATION_KEY_SPACE_M: send_key(BSP_INPUT_SCANCODE_SPACE, nav->state); break;
         case BSP_INPUT_NAVIGATION_KEY_SPACE_R: send_key(F_KEY_SPACE_R, nav->state); break;
-        default: break;  // the volume: no sound yet; all others come as scancodes too
+        case BSP_INPUT_NAVIGATION_KEY_VOLUME_UP:
+        case BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN:
+            if (nav->state) {
+                f_sound_volume(nav->key == BSP_INPUT_NAVIGATION_KEY_VOLUME_UP ? 5 : -5);
+            }
+            break;
+        default: break;  // all others come as scancodes too
     }
 }
 
@@ -228,6 +234,8 @@ static void input_task(void* arg) {
                 on_scancode(event.args_scancode.scancode);
             } else if (event.type == INPUT_EVENT_TYPE_NAVIGATION) {
                 on_navigation(&event.args_navigation);
+            } else if (event.type == INPUT_EVENT_TYPE_ACTION && event.args_action.type == BSP_INPUT_ACTION_TYPE_AUDIO_JACK) {
+                f_sound_jack(event.args_action.state);
             } else if (event.type == INPUT_EVENT_TYPE_ACTION && event.args_action.type == BSP_INPUT_ACTION_TYPE_POWER_BUTTON &&
                        event.args_action.state) {
                 ESP_LOGI(TAG, "Power button");

@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Forsaken: the engine (ForsakenX with patches/engine.patch, from tools/get_engine.sh) and the badge's parts (port/).
-set(requires esp_timer esp_app_format esp_mm esp_psram esp_lcd esp_driver_dma esp_hw_support pthread fatfs badge-bsp
-    tpk_sdlog tpk_crashlog tpk_display tpk_badge_hid tpk_raster)
+set(requires esp_timer esp_app_format esp_mm esp_psram esp_lcd esp_driver_dma esp_hw_support pthread fatfs nvs_flash badge-bsp
+    tpk_audio tpk_sdlog tpk_crashlog tpk_display tpk_badge_hid tpk_raster)
 
 set(engine ${CMAKE_CURRENT_LIST_DIR}/../../work/engine)
 file(READ ${CMAKE_CURRENT_LIST_DIR}/../../host/sources.txt names)
@@ -20,7 +20,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT EXISTS ${engine}/main.c)
 endif()
 
 idf_component_register(
-    SRCS ${engine_srcs} ${glue_srcs} ${app_srcs} port/draw.c port/libc.c
+    SRCS ${engine_srcs} ${glue_srcs} ${app_srcs} port/draw.c port/f_sound.c port/libc.c
     INCLUDE_DIRS port
     PRIV_REQUIRES ${requires}
     LDFRAGMENTS linker.lf

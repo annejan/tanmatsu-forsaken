@@ -14,6 +14,7 @@ entries:
         * (f_extram_bss)
         draw (default)
         render (default)
+        f_sound (default)
         f_app (default)
         f_input (default)
         f_refresh (default)

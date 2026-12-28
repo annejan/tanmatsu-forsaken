@@ -27,6 +27,11 @@ bool  f_host_panel(uint16_t** buffers, int n, int w, int h);
 void  f_host_show(const uint16_t* rgb565);        // returns at once
 bool  f_host_picture_busy(const uint16_t* rgb565);  // the panel may still read it
 
+// Sound
+bool f_host_sound(void (*fill)(int16_t* stereo, int frames));  // starts to ask for 44100 Hz; false: no speaker
+void f_host_sound_lock(bool on);                                // between the task that calls fill() and the others
+void f_host_sound_work(void (*work)(void));                     // to be called soon, on a task that may wait for the card
+
 // Input
 typedef struct {
     uint16_t code;  // PC set 1 scancode, as the BSP has them; the outer space bars have codes of their own
