@@ -493,7 +493,7 @@ index 388b30d..696d988 100755
  		// while were not at the end of the file
  		} while ( !feof( f ) );
 diff --git a/enemies.c b/enemies.c
-index c6386bf..c44e792 100755
+index c6386bf..ebe059e 100755
 --- a/enemies.c
 +++ b/enemies.c
 @@ -68,8 +68,8 @@ extern	SHIPCONTROL control;
@@ -538,7 +538,7 @@ index c6386bf..c44e792 100755
  			fread( &Formationlink, sizeof( int16_t ), 1, fp );
  			fread( &GenerationDelay, sizeof( float ), 1, fp );
  
-+			if( EnemyType >= MAX_ENEMY_TYPES ) { if( getenv( "HOST_CHECK" ) ) fprintf( stderr, "SKIP type %d mod %d\n", EnemyType, (int16_t) TriggerMod ); continue; } // Remastered: enemies of the N64 game
++			if( EnemyType >= MAX_ENEMY_TYPES ) { if( getenv( "HOST_CHECK" ) ) fprintf( stderr, "SKIP type %d mod %d\n", EnemyType, (int16_t) TriggerMod ); KeepMissingEnemy( GenType, TriggerMod, GenerationDelay ); continue; } // Remastered: enemies of the N64 game
  			ModelNum = EnemyType;
  
  			if( (EnemyType != ENEMY_Boss_Exogenon) || (Exogenon_Num_StartPos == 0) )
@@ -579,6 +579,114 @@ index c6386bf..c44e792 100755
  					{
  						Models[ ModelIndex ].Func = MODFUNC_ProcessSpotFX;
  						SetupModelSpotFX( ModelIndex );
+@@ -5578,6 +5581,70 @@ void ProcessEnemies( void )
+ KilledInAI:
+ 		Enemy = NextEnemy;
+ 	}
++	ProcessMissingEnemies();
++}
++
++/*===================================================================
++	Enemies of a type that the engine does not have (Remastered's
++	missions from the N64 game). Events and formations name an enemy by
++	its place in the file, so each keeps its place: off the free list,
++	not in the used one, not alive.
++===================================================================*/
++void KeepMissingEnemy( u_int16_t GenType, u_int16_t TriggerMod, float GenerationDelay )
++{
++	ENEMY	*	Enemy = FirstEnemyFree;
++
++	if( Enemy == NULL ) return;
++	FirstEnemyFree = Enemy->NextFree;
++	if( FirstEnemyFree != NULL ) FirstEnemyFree->PrevFree = NULL;
++	Enemy->NextFree = NULL;
++	Enemy->PrevFree = NULL;
++
++	Enemy->ModelIndex = (u_int16_t) -1;
++	Enemy->ModelNum = (u_int16_t) -1;
++	Enemy->PickupHeld = (u_int16_t) -1;
++	Enemy->GenType = GenType;
++	Enemy->TriggerMod = TriggerMod;
++	Enemy->TriggerModPtr = ( TriggerMod == (u_int16_t) -1 ) ? NULL : &TrigMods[ TriggerMod ];
++	Enemy->Status = ENEMY_STATUS_Missing;
++	if( GenType == ENEMY_GENTYPE_Initialised ) Enemy->Status |= ENEMY_STATUS_Enable;
++	else if( GenType == ENEMY_GENTYPE_Time ) Enemy->GenerationDelay = GenerationDelay * 60.0F;
++	else Enemy->MasterGenerationDelay = GenerationDelay * 60.0F;
++}
++
++// In a mission that ends with the last enemy, a missing one is dead as soon as it would appear: what its death
++// sets off still comes, so those that wait for it wake.
++void ProcessMissingEnemies( void )
++{
++	int		i;
++
++	if( !EndsWithLastEnemy() || framelag == 0.0F ) return;
++	for( i = 0; i < NumInitEnemies; i++ )
++	{
++		ENEMY	*	Enemy = &Enemies[ i ];
++
++		if( !( Enemy->Status & ENEMY_STATUS_Missing ) ) continue;
++		if( !( Enemy->Status & ENEMY_STATUS_Enable ) )
++		{
++			if( Enemy->GenerationDelay <= 0.0F ) continue;
++			Enemy->GenerationDelay -= framelag;
++			if( Enemy->GenerationDelay > 0.0F ) continue;
++		}
++		Enemy->GenerationDelay = 0.0F;
++		Enemy->Status = ENEMY_STATUS_Nothing;
++		NumKilledEnemies++;
++		if( Enemy->TriggerModPtr != NULL ) ApplyTriggerMod( Enemy->TriggerModPtr );
++	}
++}
++
++// None alive, waiting for an event, or missing and not yet counted
++bool AllEnemiesDead( void )
++{
++	int		i;
++
++	for( i = 0; i < NumInitEnemies; i++ )
++		if( Enemies[ i ].Alive || ( Enemies[ i ].Status & ENEMY_STATUS_Missing ) ) return false;
++	return true;
+ }
+ 
+ /*===================================================================
+@@ -5652,6 +5719,14 @@ void EnableEnemy( u_int16_t EnemyIndex )
+ 
+ 		if( Enemy != NULL )
+ 		{
++			if( Enemy->Status & ENEMY_STATUS_Missing )
++			{
++				if( Enemy->GenerationDelay > 0.0F ) return;
++				Enemy->GenerationDelay = Enemy->MasterGenerationDelay;
++				Enemy->MasterGenerationDelay = 0.0F;
++				if( Enemy->GenerationDelay <= 0.0F ) Enemy->Status |= ENEMY_STATUS_Enable;
++				return;
++			}
+ 			if( !Enemy->Alive || (Enemy->Status & ENEMY_STATUS_Enable) )
+ 			{
+ 				return;
+diff --git a/enemies.h b/enemies.h
+index 421b4db..7645c94 100755
+--- a/enemies.h
++++ b/enemies.h
+@@ -335,6 +335,7 @@ enum
+ #define	ENEMY_STATUS_Nothing	0
+ #define	ENEMY_STATUS_Enable		1
+ #define	ENEMY_STATUS_Generating	2
++#define	ENEMY_STATUS_Missing	4	// a type that the engine does not have: its place in the list, never used nor alive
+ 
+ #define	FIRSTENEMYMODEL			0 //MODEL_BeamTurret
+ #define	MAXENEMIES				256
+@@ -366,6 +367,9 @@ void KillUsedEnemy( ENEMY * Object );
+ 
+ bool PreLoadEnemies( void );
+ bool LoadEnemies( void );
++void KeepMissingEnemy( u_int16_t GenType, u_int16_t TriggerMod, float GenerationDelay );
++void ProcessMissingEnemies( void );
++bool AllEnemiesDead( void );
+ ENEMY * InitOneEnemy( u_int16_t GenType, VECTOR * Pos, VECTOR * Dir, VECTOR * Up, u_int16_t Group, u_int16_t ModelNum, u_int16_t TriggerMod , u_int16_t EnemyType , u_int32_t Network , int32_t PickupHeld , u_int16_t FormationLink , float GenerationDelay);
+ void ProcessEnemies( void );
+ void EnableEnemy( u_int16_t EnemyIndex );
 diff --git a/file.c b/file.c
 index eae2ae5..8e6f1a9 100644
 --- a/file.c
@@ -782,10 +890,72 @@ index 70dfce2..54f72f1 100755
  						Size = 1 / SizeX2;
  						rlf	= XLightPnt->r; 
 diff --git a/loadsave.c b/loadsave.c
-index 2f97924..0c0a028 100755
+index 2f97924..00c72be 100755
 --- a/loadsave.c
 +++ b/loadsave.c
-@@ -553,8 +553,7 @@ bool InGameSave( MENUITEM * MenuItem )
+@@ -136,8 +136,8 @@ bool PreInGameLoad( MENUITEM * MenuItem )
+ 	FILE	*	fp;
+ 	int16_t		i;
+ 	int8_t		buf[ 256 ];
+-	u_int32_t		MagicNumber;
+-	u_int32_t		VersionNumber;
++	u_int32_t		MagicNumber = 0;
++	u_int32_t		VersionNumber = 0;
+ 
+ #ifdef SAVEGAME_SLOTS
+ 	fp = file_open( SaveGameFileName( LoadSavedGameList.selected_item ), "rb" );
+@@ -152,18 +152,11 @@ bool PreInGameLoad( MENUITEM * MenuItem )
+ 		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+ 
+ 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != LOADSAVE_VERSION_NUMBER  ) )
+-			Msg("Save file is in an old format.\nYou will most likely crash...\n");
+-/*
+ 		{
+ 			fclose( fp );
+-#ifdef SAVEGAME_SLOTS
+-			Msg( "PreInGameLoad() Incompatible save game file %s", SaveGameFileName( LoadSavedGameList.selected_item ) );
+-#else
+-			Msg( "PreInGameLoad() Incompatible save game file %s", &LoadGameFilename[ 0 ] );
+-#endif
++			DebugPrintf( "%s is of another version of the game\n", SaveGameFileName( LoadSavedGameList.selected_item ) );
+ 			return( false );
+ 		}
+-*/
+ 
+ 		i = 0;
+ 		do
+@@ -207,8 +200,8 @@ void InGameLoad( MENUITEM * MenuItem )
+ 	int16_t		i;
+ 	int16_t		Hours, Minutes, Seconds;
+ 	int16_t		KilledEnemiesNum, InitEnemiesNum;
+-	u_int32_t		MagicNumber;
+-	u_int32_t		VersionNumber;
++	u_int32_t		MagicNumber = 0;
++	u_int32_t		VersionNumber = 0;
+ 
+ #ifdef SAVEGAME_SLOTS
+ 	fp = file_open( SaveGameFileName( LoadSavedGameList.selected_item ), "rb" );
+@@ -222,18 +215,11 @@ void InGameLoad( MENUITEM * MenuItem )
+ 		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+ 
+ 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != LOADSAVE_VERSION_NUMBER  ) )
+-			Msg("Save file is in an old format.\nYou will most likely crash...\n");
+-/*
+ 		{
+ 			fclose( fp );
+-#ifdef SAVEGAME_SLOTS
+-			Msg( "PreInGameLoad() Incompatible save game file %s", SaveGameFileName( LoadSavedGameList.selected_item ) );
+-#else
+-			Msg( "PreInGameLoad() Incompatible save game file %s", &LoadGameFilename[ 0 ] );
+-#endif
++			DebugPrintf( "%s is of another version of the game\n", SaveGameFileName( LoadSavedGameList.selected_item ) );
+ 			return;
+ 		}
+-*/
+ 
+ 		i = 0;
+ 		do
+@@ -553,8 +539,7 @@ bool InGameSave( MENUITEM * MenuItem )
  		
  		fwrite( &Cheated, sizeof( bool ), 1, fp );
  
@@ -795,6 +965,99 @@ index 2f97924..0c0a028 100755
  	}
  	return false;
  }
+@@ -571,8 +556,8 @@ char *SavedGameInfo( int slot )
+ 	int16_t		KilledEnemiesNum, InitEnemiesNum;
+ 	int16_t		Lives;
+ 	char	*	LevelName;
+-	u_int32_t		MagicNumber;
+-	u_int32_t		VersionNumber;
++	u_int32_t		MagicNumber = 0;
++	u_int32_t		VersionNumber = 0;
+ 
+ 	fp = file_open( SaveGameFileName( slot ), "rb" );
+ 
+@@ -582,14 +567,11 @@ char *SavedGameInfo( int slot )
+ 		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+ 
+ 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != LOADSAVE_VERSION_NUMBER  ) )
+-			Msg("Save file is in an old format.\nYou will most likely crash...\n");
+-		/*
+ 		{
+ 			fclose( fp );
+-			sprintf( info, "unused slot %d", slot + 1 );
++			sprintf( info, "%d: too old to load", slot + 1 );
+ 			return info;
+ 		}
+-		*/
+ 
+ 		i = 0;
+ 		do
+@@ -634,11 +616,28 @@ char *SavedGameInfo( int slot )
+ }
+ 
+ 
++// A save whose numbers may mean something else in this version (the places of enemies, for one) is not loaded
++bool SaveGameIsOld( int slot )
++{
++	FILE	*	fp;
++	u_int32_t		MagicNumber = 0;
++	u_int32_t		VersionNumber = 0;
++
++	fp = file_open( SaveGameFileName( slot ), "rb" );
++	if ( !fp )
++		return false;
++	fread( &MagicNumber, sizeof( u_int32_t ), 1, fp );
++	fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
++	fclose( fp );
++	return ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != LOADSAVE_VERSION_NUMBER );
++}
++
++
+ bool SaveGameSlotUsed( int slot )
+ {
+ 	FILE	*	fp;
+-	u_int32_t		MagicNumber;
+-	u_int32_t		VersionNumber;
++	u_int32_t		MagicNumber = 0;
++	u_int32_t		VersionNumber = 0;
+ 
+ 	fp = file_open( SaveGameFileName( slot ), "rb" );
+ 	if ( fp )
+@@ -647,13 +646,10 @@ bool SaveGameSlotUsed( int slot )
+ 		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+ 
+ 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != LOADSAVE_VERSION_NUMBER  ) )
+-			Msg("Save file is in an old format.\nYou will most likely crash...\n");
+-		/*
+ 		{
+ 			fclose( fp );
+-			return false;
++			return true;	// used, but not to be loaded
+ 		}
+-		*/
+ 
+ 		fclose( fp );
+ 		return true;
+diff --git a/loadsave.h b/loadsave.h
+index 867b415..eb6255d 100755
+--- a/loadsave.h
++++ b/loadsave.h
+@@ -14,7 +14,7 @@
+ #define SAVEGAME_FILESPEC		"save??"
+ #define SAVEGAMEPIC_EXTENSION	".PPM"
+ 
+-#define	LOADSAVE_VERSION_NUMBER	5
++#define	LOADSAVE_VERSION_NUMBER	6	// 6: missing enemies keep their places. An older save is refused.
+ 
+ /*
+  * fn prototypes
+@@ -27,5 +27,6 @@ char *SaveGamePicFileName( int slot );
+ char *SavedGameInfo( int slot );
+ char *GetMissionName( char *levelname );
+ bool SaveGameSlotUsed( int slot );
++bool SaveGameIsOld( int slot );
+ #endif	// LOADSAVE_INCLUDED
+ 
 diff --git a/main.c b/main.c
 index 7ef8157..9c3ef51 100644
 --- a/main.c
@@ -2445,7 +2708,7 @@ index 931ddf2..ef2770e 100755
  
  		TextMessagesPnt[++NumOfTextMessages] = strtok( NULL , "\n" );
 diff --git a/title.c b/title.c
-index 71d8063..da0a299 100755
+index 71d8063..56be4fe 100755
 --- a/title.c
 +++ b/title.c
 @@ -205,7 +205,7 @@ extern	FMPOLY			FmPolys[MAXNUMOF2DPOLYS];
@@ -2528,7 +2791,16 @@ index 71d8063..da0a299 100755
  		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
  	}
  };
-@@ -2138,11 +2155,16 @@ MENU	MENU_NEW_Sound = {
+@@ -2107,6 +2124,8 @@ extern	bool	CountDownOn;
+ bool InGameLoadASinglePlayerGame( MENUITEM * Item )
+ {
+ 	int16_t OldNewLevelNum;
++	if( SaveGameIsOld( LoadSavedGameList.selected_item ) )
++		return false;	// its line in the list says why
+ 	OldNewLevelNum = NewLevelNum;
+ 	WhoIAm = 0;								// I was the first to join...
+ 	NewLevelNum = -1;
+@@ -2138,11 +2157,16 @@ MENU	MENU_NEW_Sound = {
  	{
  		{ 0,	0,		200,	20,	0, LT_MENU_NEW_Sound1 /*"sound options"		*/, FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,		NULL,								NULL, NULL,							DrawFlatMenuItem,		NULL, 0 } ,
  		{ 10,	40,	100,	50,	0, LT_MENU_NEW_Sound2 /*"sfx volume"			*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&SfxSlider,						NULL, SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
@@ -2545,7 +2817,7 @@ index 71d8063..da0a299 100755
  		
  		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
  	}
-@@ -2152,10 +2174,15 @@ MENU	MENU_NEW_InGameSound = {
+@@ -2152,10 +2176,15 @@ MENU	MENU_NEW_InGameSound = {
  	LT_MENU_NEW_InGameSound0 /*"sound"*/ , NULL, NULL, SetSoundLevels, 0,
  	{
  		{ 200, 128				 , 0, 0, 0, LT_MENU_NEW_InGameSound1 /*"sfx volume    "		*/, 0, 0, &SfxSlider,						NULL,						SelectSlider,	DrawSlider,		NULL, 0 },
@@ -2561,7 +2833,7 @@ index 71d8063..da0a299 100755
  		
  		{	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
  	}
-@@ -2280,7 +2307,11 @@ MENU	MENU_NEW_Start = {
+@@ -2280,7 +2309,11 @@ MENU	MENU_NEW_Start = {
  	{
  		{ 0, TITLE_MODEL_Disc1, 0, 0, 1, LT_MENU_NEW_Start1 /*"single player" */, 0, 0, NULL, &MENU_NEW_MissionMenu, MenuChange, NULL, NULL, 0 },
  		//{ 0, TITLE_MODEL_Disc1, 0, 0, 0, "CoOp",                                  0, 0, NULL, &MENU_NEW_CoOp,        MenuChange, NULL, NULL, 0 },
@@ -2573,7 +2845,7 @@ index 71d8063..da0a299 100755
  		{ 0, TITLE_MODEL_Disc3, 0, 0, 0, LT_MENU_NEW_Start3 /*"Setup Biker"   */, 0, 0, NULL, &MENU_NEW_Setup,       MenuChange, NULL, NULL, 0 },
  		{ 0, TITLE_MODEL_Disc4, 0, 0, 0, LT_MENU_NEW_Start5 /*"load Game"     */, 0, 0, NULL, &MENU_NEW_RestoreGame, MenuChange, NULL, NULL, 0 },
  		{ 0, TITLE_MODEL_Disc5, 0, 0, 0, LT_MENU_NEW_Start6 /*"Options"       */, 0, 0, NULL, &MENU_NEW_Options,     MenuChange, NULL, NULL, 0 },
-@@ -2856,7 +2887,9 @@ MENU	MENU_SelectScreenMode = {
+@@ -2856,7 +2889,9 @@ MENU	MENU_SelectScreenMode = {
  MENU	MENU_Visuals = {
  	LT_MENU_Visuals0 /*"Visuals"*/, NULL, NULL, NULL, 0,
  	{
@@ -2583,7 +2855,7 @@ index 71d8063..da0a299 100755
  		
  		{ 200, 128 + ( 2*16 ), 0, 0, 0, "TEXT SCALE", 0, 0,	&TextScaleSlider,	NULL,	SelectSlider,	DrawSlider, NULL, 0 },
  
-@@ -2995,7 +3028,9 @@ MENU	MENU_Watch_Options = { LT_MENU_InGame24 /*"Watch Options"*/ , InitWatchList
+@@ -2995,7 +3030,9 @@ MENU	MENU_Watch_Options = { LT_MENU_InGame24 /*"Watch Options"*/ , InitWatchList
  MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGameMenu , NULL,	0,
  			{
  					  OLDMENUITEM( 200, 112, LT_MENU_InGame1  /*"Set Up Biker"				*/,	(void *)biker_name,			&MENU_SetUpBiker,		MenuChange,				DrawNameVar),
@@ -2593,7 +2865,7 @@ index 71d8063..da0a299 100755
  					  OLDMENUITEM( 200, 144, LT_MENU_InGame3  /*"Load Game"					*/,	NULL,						&MENU_LoadSavedGame,	MenuChange,				MenuItemDrawName),
  					  OLDMENUITEM( 200, 160, LT_MENU_InGame4  /*"Save Game"					*/,	NULL,						&MENU_SaveGame,			MenuChange,				MenuItemDrawName),
  					  OLDMENUITEM( 200, 176, LT_MENU_InGame5  /*"Options"					*/,	NULL,						&MENU_Options,			MenuChange,				MenuItemDrawName),
-@@ -3009,8 +3044,12 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
+@@ -3009,8 +3046,12 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
  					  OLDMENUITEM( 200, 272, LT_MENU_InGame11 /*"Debugging"					*/,	&DebugInfo,					DebugModeChanged,		SelectToggle,			DrawToggle),
  #endif
  #endif
@@ -2606,7 +2878,7 @@ index 71d8063..da0a299 100755
  					
  					  
  					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } 
-@@ -3020,7 +3059,9 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
+@@ -3020,7 +3061,9 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
  MENU	MENU_InGameSingle = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGameMenu , NULL,	0,
  			{
  					  OLDMENUITEM( 200, 112, LT_MENU_InGame1  /*"Set Up Biker"				*/,	(void *)biker_name,			&MENU_SetUpBiker,		MenuChange,				DrawNameVar),
@@ -2616,7 +2888,7 @@ index 71d8063..da0a299 100755
  					  OLDMENUITEM( 200, 144, LT_MENU_InGame3  /*"Load Game"					*/,	NULL,						&MENU_LoadSavedGame,	MenuChange,				MenuItemDrawName),
  					  OLDMENUITEM( 200, 160, LT_MENU_InGame4  /*"Save Game"					*/,	NULL,						&MENU_SaveGame,			MenuChange,				MenuItemDrawName),
  					  OLDMENUITEM( 200, 176, LT_MENU_InGame5  /*"Options"					*/,	NULL,						&MENU_Options,			MenuChange,				MenuItemDrawName),
-@@ -3031,8 +3072,12 @@ MENU	MENU_InGameSingle = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , Exi
+@@ -3031,8 +3074,12 @@ MENU	MENU_InGameSingle = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , Exi
  					  OLDMENUITEM( 200, 272, LT_MENU_InGame11 /*"Debugging"					*/,	&DebugInfo,					DebugModeChanged,		SelectToggle,			DrawToggle),
  #endif
  #endif
@@ -2629,7 +2901,7 @@ index 71d8063..da0a299 100755
  					  					  
  					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } 
  };
-@@ -3205,7 +3250,7 @@ bool Turned[6], LastTurned[6], RotateSetup, DoHighlight,
+@@ -3205,7 +3252,7 @@ bool Turned[6], LastTurned[6], RotateSetup, DoHighlight,
  	 OnRotateVDU, OnVDUflip, RotVDU, PanDone, VDU_Active;
  
  
@@ -2638,7 +2910,7 @@ index 71d8063..da0a299 100755
  
  POLYANIM *PolyAnim[6];
  MXLOADHEADER * Mxloadheader[6];
-@@ -3991,7 +4036,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
+@@ -3991,7 +4038,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
  
  	if ( TitleModelSet[ Model ].DoIMorph )
  	{
@@ -2647,7 +2919,7 @@ index 71d8063..da0a299 100755
  
  		for( Group = 0; Group < mxaheader->num_groups; Group++ )
  		{
-@@ -4167,7 +4212,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
+@@ -4167,7 +4214,7 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
  		}
  	}else
  	{
@@ -2656,7 +2928,7 @@ index 71d8063..da0a299 100755
  
  		for( Group = 0; Group < mxheader->num_groups; Group++ )
  		{
-@@ -4927,6 +4972,19 @@ Display Solid Lines
+@@ -4927,6 +4974,19 @@ Display Solid Lines
  	return true;
  }
  
@@ -2676,7 +2948,7 @@ index 71d8063..da0a299 100755
  /*===================================================================
  	Procedure	:		Title Display...
  
-@@ -4948,10 +5006,14 @@ bool DisplayTitle(void)
+@@ -4948,10 +5008,14 @@ bool DisplayTitle(void)
  
  	   	for (i=0; i<6; i++)
  		{
@@ -2692,7 +2964,7 @@ index 71d8063..da0a299 100755
  		}
  
  		if ((CurrentDiscHighlight >= 0) && (CurrentDiscHighlight < 6))
-@@ -4991,7 +5053,7 @@ bool DisplayTitle(void)
+@@ -4991,7 +5055,7 @@ bool DisplayTitle(void)
  		SetFOV( START_FOV );	// in case player was using nitro when finishing level!
  
  		if (UseNewMenus)
@@ -2701,7 +2973,7 @@ index 71d8063..da0a299 100755
  
  		switch ( QuickStart )
  		{
-@@ -5002,9 +5064,9 @@ bool DisplayTitle(void)
+@@ -5002,9 +5066,9 @@ bool DisplayTitle(void)
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
@@ -2713,7 +2985,7 @@ index 71d8063..da0a299 100755
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  
-@@ -5017,9 +5079,9 @@ bool DisplayTitle(void)
+@@ -5017,9 +5081,9 @@ bool DisplayTitle(void)
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
@@ -2725,7 +2997,7 @@ index 71d8063..da0a299 100755
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
-@@ -5033,20 +5095,20 @@ bool DisplayTitle(void)
+@@ -5033,20 +5097,20 @@ bool DisplayTitle(void)
  			StackMode = DISC_MODE_NONE;
  			StackStatus = DISC_NOTHING;
  			
@@ -2750,7 +3022,7 @@ index 71d8063..da0a299 100755
  	//VduAnim = VduHeader->Group[0].polyanim[0];
  	//VertPtr = VduAnim->vert;
  
-@@ -5148,7 +5210,7 @@ Event handling
+@@ -5148,7 +5212,7 @@ Event handling
  	else
  	{
  		if( MyGameStatus == STATUS_Title )
@@ -2759,7 +3031,7 @@ index 71d8063..da0a299 100755
  		SetFOV(START_FOV);
  	}
  
-@@ -5786,7 +5848,7 @@ void MenuBackSpecific( MENU *Menu, bool UseExitFuncs )
+@@ -5786,7 +5850,7 @@ void MenuBackSpecific( MENU *Menu, bool UseExitFuncs )
  {
  	IgnoreMenuFuncs = !UseExitFuncs;
  	
@@ -2768,7 +3040,7 @@ index 71d8063..da0a299 100755
  		MenuBack();
  
  	IgnoreMenuFuncs = false;
-@@ -7923,6 +7985,7 @@ void DrawTextItem( MENUITEM *Item )
+@@ -7923,6 +7987,7 @@ void DrawTextItem( MENUITEM *Item )
  	for(z=0; z*MAX < t->insert_pos; z++)
  	{
  		strncpy(&MessageBuff[0],&t->text[MAX*z],MAX); 
@@ -2776,7 +3048,30 @@ index 71d8063..da0a299 100755
  		Print4x5Text( &MessageBuff[0], tx, y + (z*(FontHeight+16)), 1);
  	}
  
-@@ -9329,6 +9392,10 @@ void GetGamePrefs( void )
+@@ -8495,21 +8560,13 @@ void GetSavedGameData( void )
+ 		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+ 
+ 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != LOADSAVE_VERSION_NUMBER  ) )
+-			Msg("Save file is in an old format.\nYou will most likely crash...\n\n");
+-		/*
+ 		{
+ 			fclose( fp );
+-#ifdef SAVEGAME_SLOTS
+-			sprintf( CurrentSavedGameDate, SavedGameInfo( LoadSavedGameList.selected_item ) );
++			strcpy( CurrentSavedGameLevel, SavedGameInfo( LoadSavedGameList.selected_item ) );
+ 			Models[ BackgroundModel[ TITLE_MODEL_MenuTVDummy ] ].Visible = 0;
+ 			Models[ BackgroundModel[ TITLE_MODEL_MenuTV ] ].Visible = 1;
+ 			return;
+-#else
+-			Msg( "invalid saved game file\n" );
+-			return;
+-#endif
+ 		}
+-		*/
+ 
+ 		i = 0;
+ 		do
+@@ -9329,6 +9386,10 @@ void GetGamePrefs( void )
  	BikerSpeechSlider.value          = config_get_int( "BikerSpeechVolume",			(int)(BikerSpeechSlider.max		* 0.60F) );
      BikeCompSpeechSlider.value       = config_get_int( "BikeCompSpeechVol",			(int)(BikeCompSpeechSlider.max	* 0.60F) );
  
@@ -2787,7 +3082,7 @@ index 71d8063..da0a299 100755
  	CLAMP( SfxSlider.value,				SfxSlider.max );
  	CLAMP( FlagSfxSlider.value,			FlagSfxSlider.max );
  	CLAMP( BikerSpeechSlider.value,		BikerSpeechSlider.max );
-@@ -9480,6 +9547,9 @@ void SetGamePrefs( void )
+@@ -9480,6 +9541,9 @@ void SetGamePrefs( void )
  	config_set_int( "ScreenWidth",			render_info.Mode[ render_info.CurrMode ].w );
  	config_set_int( "ScreenHeight",			render_info.Mode[ render_info.CurrMode ].h );
  	config_set_int( "SfxVolume",			SfxSlider.value );
@@ -2797,7 +3092,7 @@ index 71d8063..da0a299 100755
  	config_set_int( "FlagSfxVolume",		FlagSfxSlider.value );
  	config_set_int( "Gamma",			GammaSlider.value );
  	config_set_int( "water",			WaterDetailSlider.value );
-@@ -9572,7 +9642,7 @@ bool TintModelVertices( u_int16_t Model, float percent, EXCLUDEDVERTICES *Exclud
+@@ -9572,7 +9636,7 @@ bool TintModelVertices( u_int16_t Model, float percent, EXCLUDEDVERTICES *Exclud
  	int NumberToExclude;
  	int ExcludedSoFar = 0;
  
@@ -2806,7 +3101,7 @@ index 71d8063..da0a299 100755
  
  	for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
  	{
-@@ -9662,7 +9732,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
+@@ -9662,7 +9726,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
  
  	if ( TitleModelSet[ Model ].DoIMorph )
  	{
@@ -2815,7 +3110,7 @@ index 71d8063..da0a299 100755
  
  		*minoffset = 0.0F;
  		*maxoffset = 0.0F;
-@@ -9693,7 +9763,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
+@@ -9693,7 +9757,7 @@ void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *
  		}
  	}else
  	{
@@ -2824,7 +3119,7 @@ index 71d8063..da0a299 100755
  
  		*minoffset = 0.0F;
  		*maxoffset = 0.0F;
-@@ -9743,7 +9813,7 @@ bool MakeTranslucent( u_int16_t Model )
+@@ -9743,7 +9807,7 @@ bool MakeTranslucent( u_int16_t Model )
  
  	if ( TitleModelSet[ Model ].DoIMorph )
  	{
@@ -2833,7 +3128,7 @@ index 71d8063..da0a299 100755
  
  		for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
  		{
-@@ -9805,7 +9875,7 @@ bool MakeTranslucent( u_int16_t Model )
+@@ -9805,7 +9869,7 @@ bool MakeTranslucent( u_int16_t Model )
  		return true;
  	}else
  	{
@@ -2842,7 +3137,7 @@ index 71d8063..da0a299 100755
  
  		for( Group = 0; Group < DstMxloadheader->num_groups; Group++ )
  		{
-@@ -9876,7 +9946,7 @@ bool TintOneVertex( u_int16_t Model, u_int16_t Group, u_int16_t ExecBuf, int Ver
+@@ -9876,7 +9940,7 @@ bool TintOneVertex( u_int16_t Model, u_int16_t Group, u_int16_t ExecBuf, int Ver
  	u_int8_t red, green, blue, alpha;
  	u_int8_t vred, vgreen, vblue, valpha;
  
@@ -2851,7 +3146,7 @@ index 71d8063..da0a299 100755
  
  	if (!(FSLockVertexBuffer(&DstMloadheader->Group[ Group ].renderObject[ExecBuf], &DstlpD3DLVERTEX)))
  	{
-@@ -12977,15 +13047,15 @@ void GetTVCoords( POLY *poly, float zoffset )
+@@ -12977,15 +13041,15 @@ void GetTVCoords( POLY *poly, float zoffset )
  	int g, e, vert;
  	LPLVERTEX VertPtr;
  
@@ -2872,7 +3167,7 @@ index 71d8063..da0a299 100755
  					
  					switch( vert )
  					{
-@@ -14054,7 +14124,7 @@ void MenuItemBackFromError ( MENUITEM *Item )
+@@ -14054,7 +14118,7 @@ void MenuItemBackFromError ( MENUITEM *Item )
  	CheckMenuTimer();
  	for (i = 0; i < ErrorMoveBackBy; i++)
  	{
@@ -2881,7 +3176,7 @@ index 71d8063..da0a299 100755
  		{
  			MenuBack();
  			CheckMenuTimer();
-@@ -14772,7 +14842,7 @@ void AfterSpecialMessage( MENUITEM *Item )
+@@ -14772,7 +14836,7 @@ void AfterSpecialMessage( MENUITEM *Item )
  
  	ReleaseView();
  	MyGameStatus = STATUS_Title;
@@ -2890,6 +3185,15 @@ index 71d8063..da0a299 100755
  	TitleInitDone = false;
  	InitialTexturesSet = false;
  	InitScene();
+@@ -16519,6 +16583,8 @@ bool ProcessSavedGameList( int Key )
+ 		}
+ 		break;
+ 	case SDLK_RETURN:
++		if ( SaveGameIsOld( LoadSavedGameList.selected_item ) )
++			break;	// the screen says why
+ 		done = true;
+ 		TitleLoadGame( NULL );
+ 		break;
 diff --git a/title.h b/title.h
 index 7aae472..3b4425e 100755
 --- a/title.h
@@ -3017,6 +3321,131 @@ index 47d6309..b422776 100755
  	int16_t		NumVerts;
  	u_int16_t		Model;
  	u_int16_t		group;
+diff --git a/triggers.c b/triggers.c
+index 2927b4e..1d85aec 100755
+--- a/triggers.c
++++ b/triggers.c
+@@ -51,6 +51,8 @@ extern	bool	KilledPlayer;
+ ===================================================================*/
+ TRIGGERVAR * AvatarActivated = NULL;
+ TRIGGERVAR * Level_End = NULL;
++static TRIGGERVAR * NmeCount = NULL;	// Remastered's four "64" missions: they end with the last enemy
++static float NoEnemiesTime = 0.0F;
+ TRIGGERVAR * DecreaseTemperature = NULL;
+ TRIGGERVAR * MinimumTemperature = NULL;
+ TRIGGERVAR * TimeLimitTrigger = NULL;
+@@ -83,7 +85,22 @@ TRIGGERMODQUE *TrigModQue = NULL;
+ ===================================================================*/
+ void AddTriggerModQue( TRIGGERMOD * TrigMod )
+ {
+-	int i;
++	int i, used = 0;
++	bool waits = false;
++
++	// An area with a delay ("15 seconds after the player is in it") asks once for every picture, and the queue was full
++	// as long as the ship stood there: everything else with a delay was lost. The queue is twice the number of mods, so
++	// if a half is left to those that do not wait yet, there is always a place.
++	for( i = 0 ; i < NumOfTrigModQues ; i++ )
++	{
++		if( TrigModQue[i].Time != 0.0F )
++		{
++			used++;
++			waits |= TrigModQue[i].TriggerMod == TrigMod;
++		}
++	}
++	if( waits && used >= NumOfTrigModQues / 2 )
++		return;
+ 
+ 	for( i = 0 ; i < NumOfTrigModQues ; i++ )
+ 	{
+@@ -406,7 +423,7 @@ void (* EventList[ ])( u_int8_t * Data ) = {
+ 		NULL,
+ 		NULL,
+ 		NULL,
+-		NULL,
++		EVENT_MissionComplete,			// Remastered: genstation, when its four cores are done	28
+ 		NULL,
+ 		NULL,
+ 		NULL,
+@@ -659,6 +676,10 @@ void EVENT_CameraDisable( u_int8_t * Data )
+ {
+ 	DisableRemoteCamera( (u_int16_t *) Data );
+ }
++void EVENT_MissionComplete( u_int8_t * Data )
++{
++	if( Level_End ) Level_End->State = 1;
++}
+ /*===================================================================
+ 	Procedure	:		Enable Teleport
+ 	Input		:		u_int8_t * Data
+@@ -712,6 +733,8 @@ bool Triggerload( char * Filename )
+ 	NumOfEvents = 0;
+ 	NumOfConditions = 0;
+ 	Level_End = NULL;
++	NmeCount = NULL;
++	NoEnemiesTime = 0.0F;
+ 	AvatarActivated = NULL;
+ 	DecreaseTemperature = NULL;
+ 	MinimumTemperature = NULL;
+@@ -1077,6 +1100,15 @@ bool Triggerload( char * Filename )
+ 		}
+ 	}
+ 
++	for( i = 0 ; i < NumOfTrigVars ; i++ )
++	{
++		if( !strncasecmp( "NME_COUNT", TrigVars[ i ].Name, 9 ) )
++		{
++			NmeCount = &TrigVars[ i ];
++			break;
++		}
++	}
++
+ 	// Search for the Avatar boss Activation	
+ 	TVpnt =	TrigVars;
+ 	if( TVpnt )
+@@ -1426,9 +1458,22 @@ bool HasLevelEnded( void )
+ 		}
+ 	}
+ 
++	// Remastered: NME_COUNT is set from the start, and nothing sets LEVEL_END. Three seconds after the last enemy.
++	if( NmeCount && NmeCount->State && AllEnemiesDead() )
++	{
++		NoEnemiesTime += framelag;
++		return NoEnemiesTime > 180.0F;
++	}
++	NoEnemiesTime = 0.0F;
++
+ 	return false;
+ }
+ 
++bool EndsWithLastEnemy( void )
++{
++	return NmeCount != NULL;
++}
++
+ /*===================================================================
+ 	Procedure	:	Am i in cool pool
+ 	Input		:	Nothing
+diff --git a/triggers.h b/triggers.h
+index 2b2b05a..71e1ce4 100755
+--- a/triggers.h
++++ b/triggers.h
+@@ -131,6 +131,7 @@ void RegenTrigVarList( SHORTTRIGVAR * Slots, BYTE Num );
+ void CopyTrigVars( u_int16_t Player );
+ void HowManySecrets( int * NumOfSecrets , int * SecretsFound );
+ bool HasLevelEnded( void );
++bool EndsWithLastEnemy( void );
+ bool IsAvatarActive( void );
+ bool CheckDecreaseTemperature( void );
+ 
+@@ -158,6 +159,7 @@ void EVENT_TriggerAreaEnable( u_int8_t * Data );
+ void EVENT_TriggerAreaDisable( u_int8_t * Data );
+ void EVENT_CameraEnable( u_int8_t * Data );
+ void EVENT_CameraDisable( u_int8_t * Data );
++void EVENT_MissionComplete( u_int8_t * Data );
+ void EVENT_TeleportEnable( u_int8_t * Data );
+ void EVENT_TeleportDisable( u_int8_t * Data );
+ 
 diff --git a/util.c b/util.c
 index d0670bb..194d2d8 100644
 --- a/util.c

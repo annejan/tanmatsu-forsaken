@@ -1,7 +1,7 @@
 # Notes: Forsaken on the Tanmatsu
 
 State on 2026-12-28: build c742672 ran on a badge, two missions, without a fault and with sound (`SCOUT.md`, "On the badge"). The build after it has messages that stand still, music
-(off at first), saves in large pieces and small repairs in the menus. That one has not run on a badge.
+(off at first), saves in large pieces, small repairs in the menus, and an end for seven of the nine missions that had none. That one has not run on a badge.
 
 ## The build for the badge
 
@@ -43,23 +43,54 @@ Fitted on the log of the first run (`SCOUT.md`, "On the badge"): with both cores
 ## Missions without a reachable end
 
 Computed on 2026-12-28 from each mission's triggers, doors, enemies, pickups and the ways between its rooms (all 32 missions; everything that is there counts as reachable for a player).
-Nobody has played them to the end. The 19 missions without N64 enemies all come out with an end, and so do `defend2`, `starship`, `munitions` and `biolab`. **Nine have none:**
+Nobody has played them to the end. The 19 missions without N64 enemies all come out with an end, and so do `defend2`, `starship`, `munitions` and `biolab`. Nine had none.
+**Seven of the nine are repaired, `ramqan` and `blackhole` are not:**
 
-| Mission | What is missing | Smallest repair |
+| Mission | What was missing | Now |
 |---|---|---|
-| `powerdown` | nothing by itself: the wrong enemies wake (below) | slots |
-| `temple` | the same: lift 7 waits for four enemies that never wake; 24 of 51 rooms are open. Its boss Maldroid (104) only switches an area off | slots |
-| `ramqan` | slots, and the boss Ramqan (102, his death moves object 19) and four shield turrets (103, their death gives pickup 10) | slots, stand-ins |
-| `blackhole` | nine Ghosts (108) that count among the kills that bring out the parts of the gun; the last part ends the mission. The parts (102 to 105) are there as ammunition and keep their triggers | slots, stand-ins |
-| `nuken64`, `shipn64`, `aztec64`, `tuben64` | nothing sets LEVEL_END. They set a variable NME_COUNT, a name that Remastered's program knows beside LEVEL_END: by the missions' texts, the end comes when all enemies are dead (inferred) | slots, that rule, stand-ins or not counting the missing |
-| `genstation` | event 28, when four cores are done: surely "mission complete" (inferred). Events 29 and 30 mark the core at work | slots, event 28 |
+| `powerdown`, `temple` | the wrong enemies woke | every enemy has its place in the list; all of them wake, all rooms can be reached |
+| `nuken64`, `shipn64`, `aztec64`, `tuben64` | nothing sets LEVEL_END; a variable NME_COUNT is set in the start room | **inferred:** the mission ends when all enemies are dead |
+| `genstation` | event 28, when four cores are done, had no action | **inferred:** event 28 ends the mission |
+| `ramqan` | the boss Ramqan (102, his death moves object 19) and four shield turrets (103, their death gives pickup 10) | open, see "Stand-ins" |
+| `blackhole` | nine Ghosts (108) that count among the kills that bring out the parts of the gun; the last part ends the mission. The parts (102 to 105) are there as ammunition and keep their triggers | open, see "Stand-ins" |
 
-- **Slots.** The engine leaves an unknown enemy out, and each later one moves up a place. Events name enemies by place, so they wake a wrong one or none: 98 of 105 such events in `biolab`, 118 of 134 in
-  `powerdown`, 96 of 107 in `genstation`, 47 of 75 in `temple`, 18 of 22 in `blackhole`, 19 of 31 in `shipn64`, 14 of 68 in `ramqan`, 11 of 37 in `tuben64`, 0 to 4 in the others. Repair: keep the place empty, about ten lines in `LoadEnemies`. It changes what a saved game of these
-  missions means. This is the first thing to do, and it also helps the missions that have an end: in `biolab` 43 enemies never wake now, 6 after it.
-- **Stand-ins.** An enemy of the engine in the place of each N64 one, with the same trigger: nine kinds, which need a size and a strength (`defs/n64Enemies.txt` has Remastered's).
-  Their own models are `.cob` and `.mx` files that the engine can read (not tried); their own behaviour is much more work.
-- **Events 25 to 30** do nothing in this engine and are harmless. 27 changes how an enemy behaves, 25 and 26 switch something on and off (not known what).
+- **Places.** The engine left an unknown enemy out, and each later one moved up a place. Events and formations name enemies by place, so they woke a wrong one or none (98 of 105 such events in `biolab`, 118 of 134 in
+  `powerdown`). `KeepMissingEnemy()` in `enemies.c` takes the place off the free list and marks it; it is never used nor alive. Checked in the engine: in all 32 missions every enemy stands in the place that its file
+  gives. Asleep for ever by the computation, before and after: `biolab` 43 and 6, `powerdown` 24 and 0, `temple` 43 and 0, `genstation` 18 and 0.
+- **What is inferred for the four "64" missions.** Facts: NME_COUNT is a name in Remastered's program beside LEVEL_END; only these four missions have it; an area in the start room sets it to 1; nothing sets LEVEL_END; the
+  texts say "Kill all the drones and get out of there", "Clear out the threat", "Wipe them all out". `tuben64` says "Fight your way out of these tunnels and get to safety", which fits less well. Inferred from that: all enemies
+  dead is the end. Our own choices: three seconds between the last death and the end, and an enemy that the engine does not have is dead as soon as it would appear. It counts as killed, and what its death sets off still
+  comes, because in `shipn64`, `aztec64` and `tuben64` others wait for it. This holds in these four missions only (`ProcessMissingEnemies()`).
+- **What is inferred for `genstation`.** Event 28 is in this mission only, and its one condition is "four cores done and checkend"; LEVEL_END is there and nobody sets it. Events 29 and 30 mark a core at work and done, and have no action.
+- **Checked in the engine** (`host/port/kill.c`: enemies die one by one by the engine's own way): the four "64" missions end after the last enemy, also after a save and a load (`aztec64`, `tuben64`). `shipn64` needs the player to fly
+  into the shaft beside the start room, which wakes the last enemy. `powerdown`, `temple` and `genstation` end with a test player who is in every room at once; that a way leads there is computed, not flown.
+- **A full queue.** An area with a delay ("15 seconds after the player is in it") asked again for each picture. In the start room of `genstation` that filled the queue of 210 places, and as long as the ship stood there every other
+  delayed trigger was lost, the four cores too. A fault of the original; `temple` and `azt-sp01` have such areas too, and three missions have one that only leads to the end. Now a half of the queue is kept for triggers that do not wait yet (`AddTriggerModQue()`).
+- **Events 25 to 30** other than 28 do nothing in this engine and are harmless. 27 changes how an enemy behaves, 25 and 26 switch something on and off (not known what).
+
+### Stand-ins (not built)
+
+What a stand-in needs, for the two missions that are left. In general: an entry in `LoadEnemies` and `PreLoadEnemies` that turns the N64 type into one of the engine's, with the same trigger, place in the list, pickup and way of waking,
+and a strength of its own. The values are Remastered's (`defs/n64Enemies.txt`); the engine writes its own times GLOBAL_SCALE (0.25), and they are given here after it.
+
+| Enemy | Where | Its death | Remastered's values | Nearest in the engine |
+|---|---|---|---|---|
+| Shield turret 103 | `ramqan` #62 to #65, awake from the start | each adds 1 to `shieldT`; at 4 comes pickup 10 | strength 256, radius 220, range 512 to 8192, one gun, the animations of the pulse turret | PulseTurret (2): strength 256, but radius 75 and range to 1152. `ramqan` does not load `pulse.cob` yet; DuelTurret (1, strength 768, radius 75) is loaded |
+| Shield turret 103 | `ramqan` #69 to #72, in the last room | no trigger: may stay away | the same | the same |
+| Boss Ramqan 102 | `ramqan` #78, woken by event | sets `RamqanDed`: object 19 moves and a message comes | strength 15000, radius 250, speed 5.5, three guns (pulsar, solaris, scatter), jumps along the nodes | no boss jumps. BigGeek (22) or Avatar (23) fly freely, strength 2048 and 4096, radius 225, slower (1.5 and 2.5 in Remastered). Metatank (21) follows a spline; not looked at whether the mission has one |
+| Ghost 108 | `blackhole` #24, #25 (awake), #32, #36, #37, #40 (after 25, 5, 2, 15 seconds) | each adds 1 to `death1`; at 20 comes pickup 5 | strength 80, radius 75, speed 6, invisible at times, blue pulsar | Shade (16): flies, invisible at times, loaded already; radius 75, strength 256, so it wants the strength 80 |
+| Ghost 108 | `blackhole` #7, #8 (woken by event), #11 (awake) | each adds 1 to `death3`; at 10 comes pickup 7 | the same | the same |
+
+- Their own models are in the data (`bgobjects/n64/ramqan.cob`, `shieldturret.cob`, `models/n64/ghost.mx`), in formats that the engine reads; not tried. Their sounds, weapons and behaviour have no code.
+- The messages and the gallery would still name the engine's enemy.
+- **A way without stand-ins:** let the missing count as dead in these two missions too, as in the four above (one condition in `ProcessMissingEnemies()`). By the computation both then have an end and nobody sleeps for ever, but `ramqan` loses its
+  boss: object 19 would move as soon as the boss should wake.
+- The other N64 enemies (Manmech, CargoDrone, Maldroid, Enforcer, DreadNaught) block no mission's end.
+
+## Saved games
+
+The file has a version (`LOADSAVE_VERSION_NUMBER`, now 6). A save of another version is not loaded: its line says "too old to load", on the title's screen and in flight, and Enter does nothing. The slot counts as used and can be saved over.
+The original warned of a crash and loaded it. Raise the number whenever places in lists or the order of fields change.
 
 ## Known warts
 
@@ -150,6 +181,13 @@ at words and keeps a message where it is as long as it lives; the original puts 
   Source: `host/port/host.c`, `menus` in `port/run.c`. Badge: no. Belongs: input.md.
 - ESP-IDF 6.0.2's stdio goes to the file in pieces of 128 bytes (`BUFSIZ` of picolibc). A saved game that is written with many `fwrite()` needs its own buffer: 3100 writes became 25. Source: `components/forsaken/port/f_pack.c`,
   disk_open(). Badge: no. Belongs: storage-memory.md.
-- When an engine leaves out things that it does not know, keep their place in the table: files name things by number. Source: NOTES.md "Missions without a reachable end". Badge: no. Belongs: choosing.md.
+- When an engine leaves out things that it does not know, keep their place in the table: files name things by number. It mended seven missions out of nine together with two small rules. Source: NOTES.md "Missions without a reachable end", `enemies.c` KeepMissingEnemy(). Badge: no. Belongs: choosing.md.
 - Whether a mission can end is a question of data: dump triggers, doors and rooms after loading and compute what can be reached. The levels that are surely good are the test of the method.
   Source: NOTES.md, the same. Badge: no. Belongs: choosing.md.
+- Let the engine itself play its triggers: a test that kills each enemy by the game's own function and sends a player through every trigger area found a queue that a waiting player fills, which no reading of the data showed.
+  Source: `host/port/kill.c`, `triggers.c` AddTriggerModQue(). Badge: no. Belongs: diagnostics.md.
+- A warning is not a refusal: this engine said "you will most likely crash" and loaded the old save. Raise the save version with every change of what a number means, and refuse in the list, before the mission starts.
+  Source: `loadsave.c`, SaveGameIsOld(). Badge: no. Belongs: storage-memory.md.
+- Where a whole picture is synced with the cache: in the panel driver's `draw_bitmap` (panel buffer to memory, up to 768 kB in one call) and in the PPA driver for its input. `CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS` cuts both in pieces.
+  It does not cut the other direction: the PPA driver drops its whole output window from the cache in one critical section for each picture. With the setting on, each sync also takes a mutex, and a call with M2C and UNALIGNED together
+  returns with the mutex held; no caller in ESP-IDF 6.0.2, the BSP or the kit does that. Source: ESP-IDF `esp_cache_msync.c`, `ppa_srm.c:263-269`, `esp_lcd_panel_dpi.c:620`. Badge: no. Belongs: display.md.

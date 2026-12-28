@@ -193,8 +193,8 @@ The page is <https://www.gog.com/en/game/forsaken> (read on 2026-12-28: on sale,
 - In another form in Remastered, and made by the converter: lists of sprites (`.off`), level lists, textures of the menus' letters and some
   sprites, `.bmp` and `.png` to one small format. Not there at all: `Enemies.txt` (the engine has the values built in), the letters of the
   old menus, a few sprites (blood, splashes, flags).
-- **Levels from the N64 game**: enemy types 100 to 108 and pickups 100 to 105 have no code in this engine. 19 of 32 missions use none of these enemies. By their triggers nine missions cannot be ended now:
-  `powerdown`, `ramqan`, `temple`, `nuken64`, `shipn64`, `aztec64`, `blackhole`, `genstation`, `tuben64` (computed; NOTES.md has what is missing in each). An earlier list of ten here was made from
+- **Levels from the N64 game**: enemy types 100 to 108 and pickups 100 to 105 have no code in this engine. 19 of 32 missions use none of these enemies. By their triggers nine missions could not be ended:
+  `powerdown`, `ramqan`, `temple`, `nuken64`, `shipn64`, `aztec64`, `blackhole`, `genstation`, `tuben64` (computed). Seven of them are repaired, `ramqan` and `blackhole` are not (NOTES.md). An earlier list of ten here was made from
   the missing enemies alone; it wrongly held `starship`, `munitions` and `biolab` and lacked `powerdown` and `nuken64`.
 - The 1998 CD: the engine was made for it, and its level files are scrambled in a known way (`mload.c:1356`). Not tried, no CD here.
 - Music: 18 Ogg files in Remastered; the engine has no music code (issue #296, #299).
@@ -232,7 +232,7 @@ Menus work with arrows, Enter and Escape alone (measured for the start of a miss
 2. USB pad and mouse with Descent 3's layout; the title and the menus. The pad works on the badge; the keys were tried on the PC with scripts.
 3. Sound: effects run on the badge. Music is made, off by default, not heard on the badge yet.
 4. Play tests of all missions.
-5. The nine missions without an end, in this order: places in the list of enemies, the end of the four "64" missions and of `genstation`, stand-ins, then the N64 enemies' own behaviour.
+5. The nine missions without an end: seven are repaired (NOTES.md). `ramqan` and `blackhole` want stand-ins; after that the N64 enemies' own behaviour.
 6. Save files without pointers (issue #333), a play test by a person, the README with the way to GOG and the converter.
 
 The converter needs Python on a PC today. For a release it should run in the browser or on the badge.
@@ -267,6 +267,6 @@ the most seen is 869 for moving things. Unaligned reads happen while loading (1.
 
 ## Decided
 
-1. All 32 missions stay in; the nine without a reachable end are listed in NOTES.md. Stand-in enemies are a later step.
+1. All 32 missions stay in; seven of the nine without a reachable end are repaired, `ramqan` and `blackhole` are not (NOTES.md). Stand-in enemies are a later step.
 2. 400x240. No sharper mode now.
 3. The rasteriser is in the port kit under MIT; Forsaken is its first user.

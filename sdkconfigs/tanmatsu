@@ -72,3 +72,11 @@ CONFIG_TPK_CRASHLOG_STALL_SECONDS=240
 # BSP's queue.
 CONFIG_USB_HOST_HUBS_SUPPORTED=y
 CONFIG_TPK_BADGE_HID_NO_NAVIGATION=y
+
+# A write-back of the data cache holds the interrupts off for its whole
+# length, up to 1 ms for a picture; below chip revision 3 the panel's refresh
+# starts from an interrupt, comes late, and the screen blinks light blue. In
+# pieces of 16 kB (seen in Descent 1; the badge check of the fix was still
+# running on 2026-12-28).
+CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS=y
+CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS_MAX_LEN=0x4000
