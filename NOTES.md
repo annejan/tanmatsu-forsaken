@@ -42,8 +42,8 @@ Fitted on the log of the first run (`SCOUT.md`, "On the badge"): with both cores
 
 ## Missions without a reachable end
 
-Computed on 2026-12-28 from each mission's triggers, doors, enemies, pickups and the ways between its rooms (all 32 missions; everything that is there counts as reachable for a player).
-Nobody has played them to the end. The 19 missions without N64 enemies all come out with an end, and so do `defend2`, `starship`, `munitions` and `biolab`. Nine had none.
+Computed on 2026-12-28 from each mission's triggers, doors, teleporters, enemies, pickups and the ways between its rooms (all 32 missions; everything that is there counts as reachable for a player, nobody has played
+them to the end). 28 missions have an end that sets LEVEL_END, and with teleporters as ways the rooms that lead there can be reached; `nuken64`, `shipn64`, `aztec64` and `tuben64` end with the last enemy. Nine missions had no end at first.
 **All nine are repaired:**
 
 | Mission | What was missing | Now |
@@ -88,6 +88,19 @@ missing are there: the Ghosts of `nuken64`, `shipn64`, `aztec64`, `tuben64`, `ge
 
 The file has a version (`LOADSAVE_VERSION_NUMBER`, now 7). A save of another version is not loaded: its line says "too old to load", on the title's screen and in flight, and Enter does nothing. The slot counts as used and can be saved over.
 The original warned of a crash and loaded it. Raise the number whenever places in lists or the order of fields change.
+
+## A run that nobody plays
+
+`run.txt` in the game's folder; the words stand at the top of `components/forsaken/port/run.c`. With `watchdog <seconds>` a run gets by without anybody:
+
+- Each mission writes a line into `run-result.txt`: how it ended, the times of the save and the load and whether the ship was in its place after it, pictures a second in the middle one and in the slowest tenth, late refreshes,
+  gaps in the music, the lowest PSRAM.
+- `run-at.txt` names the mission in work. After a crash, or a minute without a picture (`TPK_CRASHLOG_STALL_SECONDS`), the badge starts the app again, and the app writes the report into its log and goes on with the next mission.
+  After twelve such stops it stays in the launcher. A start by hand goes on too; delete `run-at.txt` to begin anew.
+- A mission in flight that takes longer than the watchdog's time is left; one that hangs while it loads ends the app on purpose, and the run goes on as after a crash.
+
+On the PC all 32 missions in one run start, save, load, show their rooms and make room for the next one, also with address checks (only the six known reports). Tried too: the app killed in the second of three missions,
+and a watchdog that is too short. The run found a crash of the original: a save in `blackhole`, the only mission without trigger areas, after another mission.
 
 ## Known warts
 
@@ -190,3 +203,7 @@ at words and keeps a message where it is as long as it lives; the original puts 
 - Where a whole picture is synced with the cache: in the panel driver's `draw_bitmap` (panel buffer to memory, up to 768 kB in one call) and in the PPA driver for its input. `CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS` cuts both in pieces.
   It does not cut the other direction: the PPA driver drops its whole output window from the cache in one critical section for each picture. With the setting on, each sync also takes a mutex, and a call with M2C and UNALIGNED together
   returns with the mutex held; no caller in ESP-IDF 6.0.2, the BSP or the kit does that. Source: ESP-IDF `esp_cache_msync.c`, `ppa_srm.c:263-269`, `esp_lcd_panel_dpi.c:620`. Badge: no. Belongs: display.md.
+- Run all missions in one go, with a save and a load in each: a mission alone hides what the one before leaves behind. `blackhole` has no file of trigger areas; the count of the last mission stayed, and a save read from
+  address 0. Source: `patches/engine.patch`, `trigarea.c`; `components/forsaken/port/run.c`. Badge: no. Belongs: diagnostics.md.
+- A long unattended run needs three things: the step in work on the card before it begins, a start after a crash that goes on with the next step, and a limit for how often. Source: `components/forsaken/port/run_at.c`,
+  `main/main.c`. Badge: no. Belongs: diagnostics.md, scaffold.
