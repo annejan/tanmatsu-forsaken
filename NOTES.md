@@ -9,7 +9,7 @@ crash, 0 late of 34,932 and 10,884 refreshes, no gap in the music, lowest free P
 
 | Mission | Start place | All rooms | Save | Load |
 |---|---|---|---|---|
-| Volcano (`vol2`) | 42 / 40 | 52 / 40 | - | - |
+| Volcano (`vol2`), release build 68bcdc5 | 46 / 45 | 53 / 41 | 0.6 | 1.8 |
 | Abandoned Subway (`asubchb`) | 48 / 47 | 49 / 40 | 0.6 | 1.9 |
 | Nuclear power station (`nps-sp01`) | 38 / 37 | 44 / 35 | 0.9 | 2.6 |
 | Thermal power station (`thermal`) | 48 / 45 | 52 / 39 | 0.9 | 2.7 |
@@ -30,7 +30,7 @@ crash, 0 late of 34,932 and 10,884 refreshes, no gap in the music, lowest free P
 | Munitions Facility (`munitions`) | 40 / 40 | 58 / 46 | 0.4 | 2.8 |
 | Bio-Lab (`biolab`) | 23 / 22 | 26 / 21 | 0.7 | 3.3 |
 | Ramqan's Lair (`ramqan`) | 31 / 30 | 48 / 37 | 0.6 | 13.0 |
-| Tloloc Catacombs (`temple`) | 29 / 26 | 40 / 33 | - | - |
+| Tloloc Catacombs (`temple`), release build 68bcdc5 | 29 / 28 | 40 / 33 | 0.8 | 5.7 |
 | Tloloc Temple (`azt-sp01`) | 33 / 32 | 30 / 23 | 1.0 | 4.8 |
 | Ancient temple (`azchb`) | 58 / 56 | 58 / 42 | 0.7 | 2.9 |
 | Nuke 64 (`nuken64`) | 55 / 53 | 56 / 47 | 0.4 | 2.7 |

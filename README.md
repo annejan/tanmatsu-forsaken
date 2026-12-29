@@ -15,9 +15,9 @@ Version 0.1.0: single player, all 32 missions of Forsaken Remastered, with sound
 - **Nobody has played this version by hand.** Earlier builds were, by the badge's owner on 28 December 2026: the menus with keys and gamepad,
   about two minutes in Volcano and, with build 9032019, 71 seconds in Bio-Lab, with a USB gamepad and with sound: "very playable".
 - **By script on the badge, 29 December 2026** (build 4ba67e5, the same game with a log): 30 of the 32 missions. All 30 started, saved, loaded that save,
-  showed all their rooms and left. No crash, no late refresh of the panel in 45,816, no gap in the music, never less than 6.6 MB of memory free.
-- **By script on the badge, the day before** (build 9032019): nine missions, among them the two that are not in those 30, Volcano and
-  Tloloc Catacombs. That run did not save, so saving and loading in these two was tried on a PC only.
+  showed all their rooms and left. No crash, no late refresh of the panel in 46,121, no gap in the music, never less than 6.6 MB of memory free.
+- **By script on the badge, 29 December 2026, the release build** (commit 68bcdc5): nine missions with the same steps, among them the two that are not in those 30, Volcano and
+  Tloloc Catacombs. All nine passed: no late refresh in 13,957, no gap in the music. So every mission has started, saved, loaded and shown its rooms on the badge.
 - **By script on a PC**: all 32 missions start, save, load that save, show all their rooms and leave, also with address checks.
 - **Nobody has played a mission to its end by hand yet.** That each mission can be ended was computed from the triggers, doors and
   enemies in its files. In the nine missions that this port had to repair for it, a test on the PC that kills the enemies
@@ -56,7 +56,7 @@ Volcano is from build 9032019, the others are from 4ba67e5. In the rooms the 30 
 - The four missions with "64" in their names end three seconds after the last enemy. That rule was inferred from the files.
 - No multiplayer, no bots, no films.
 - The game was played with one kind of USB gamepad (Google Stadia). A USB mouse was tried on the PC only, with made-up input.
-- **Loading a saved game is slow in three missions:** 13 seconds in Ramqan's Lair, 10.5 in Old Power Station and 8.5 in Tolchok Foundry, and 1.6 to 4.8 in the
+- **Loading a saved game is slow in three missions:** 13 seconds in Ramqan's Lair, 10.5 in Old Power Station and 8.5 in Tolchok Foundry, and 1.6 to 5.7 in the
   others. Starting these three takes as much longer. The picture stands still for that time.
 - The gamma setting shows from the next mission on.
 - A saved game of another version of the engine is refused; its line says "too old to load".
