@@ -1,6 +1,6 @@
 # Notes: Forsaken on the Tanmatsu
 
-State on 2026-12-29: 0.1.0 is released. 0.1.1 is prepared, with one repair: three missions load faster (next section). Nobody has played 0.1.1, and it has not run on a badge yet.
+State on 2026-12-29: 0.1.0 is released. 0.1.1 is prepared, with one repair: three missions load faster (next section). Nobody has played 0.1.1 by hand. By script on the badge (test build of 118628b, 2026-12-29): the three missions start in 2.6, 4.5 and 4.6 s, load a save in 3.1, 2.2 and 2.5 s (10.5, 8.5 and 13.0 before), 0 of 5,883 refreshes late, 0 gaps in the music, and the old and new tables are the same there too: the old one takes 6.3 s in stableizers and 10.6 s in ramqan, the new one 0.05 s.
 
 ## All missions on the badge
 

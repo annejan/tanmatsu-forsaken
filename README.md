@@ -58,7 +58,7 @@ Volcano is from build 9032019, the others are from 4ba67e5. In the rooms the 30 
 - No multiplayer, no bots, no films.
 - The game was played with one kind of USB gamepad (Google Stadia). A USB mouse was tried on the PC only, with made-up input.
 - **Loading a saved game takes 1.6 to 5.7 seconds**, with a picture that stands still. In 0.1.0 it was 13 seconds in Ramqan's Lair, 10.5 in Old Power Station and
-  8.5 in Tolchok Foundry. 0.1.1 repairs the cause; how long these three take now was not measured on the badge yet.
+  8.5 in Tolchok Foundry. 0.1.1 repairs the cause: 2.5, 3.1 and 2.2 seconds.
 - The gamma setting shows from the next mission on.
 - A saved game of another version of the engine is refused; its line says "too old to load".
 
