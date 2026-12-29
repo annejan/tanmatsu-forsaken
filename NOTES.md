@@ -66,6 +66,9 @@ The other 22 took at most 12 ms before and at most 2.5 now. Two runs differ by u
 The two versions also play the same: 32 missions, 20 seconds of flight with nobody at the keys, then a save, with 0.1.0 and with 0.1.1 on the PC (addresses not random). All pairs have the same size, and the only bytes that differ are
 addresses of objects and bytes that also differ between two runs of 0.1.0 (values that were never set). The format of a save did not change: 0.1.1 loaded the 32 saves of 0.1.0 through the menu.
 
+The program for the PC still stops with a wrong address when `configs` or one of the other four folders is not there (its message about the folder, then the engine's clean-up of models that were never loaded). 0.1.0 does the same. On the badge the
+app makes the folders before the engine starts, so a player does not meet it.
+
 ## The build for the badge
 
 - `make build TEST=1` is for scripts: `run.txt`, the logs, saves and settings are in `/sd/forsaken/test`, and nothing else on the card is written. The data and the music are the player's; it needs `data.fpk`.
@@ -278,3 +281,7 @@ at words and keeps a message where it is as long as it lives; the original puts 
   without Windows: the same program with `os.sep` and `os.path.relpath()` giving backslashes, and the same bytes come out. Source: `tools/mkcard.py`, `tools/mkdata.py`. Badge: no. Belongs: release.md.
 - A step that takes seconds on the badge and nothing on the PC: time the same function in a slow and a quick mission, not against a feeling. 0.26 s against 0.003 s on the PC showed an all-pairs search that was 11 s on the
   badge. Source: `work/engine/node.c`, `SetNetworkDistance()`; this file, "All missions on the badge". Badge: yes (the 11 s). Belongs: diagnostics.md.
+- One long step without a picture at a load that is not the card: look for a table over all pairs of places (ways, visibility) that the engine makes at the load. A search that walks every way took 11 s on the badge for 246 places and 219 ms on
+  the PC, so a PC's time says little about it; Dijkstra took 1.4 ms on the PC and gave the same table bit for bit. Source: `node.c`, `NODECHECK=1 host/port/build.sh`. Badge: only the old time. Belongs: storage-memory.md
+- To prove that a repair changes nothing in play, let both versions fly by themselves for 20 s on the PC with addresses that are not random, save, and compare the saves. Compare the old version with itself under other addresses first: values that were
+  never set differ there too. Source: the section "Repaired in 0.1.1". Badge: no. Belongs: release.md
