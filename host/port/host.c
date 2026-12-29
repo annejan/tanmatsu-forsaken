@@ -27,6 +27,10 @@ const char* f_host_dir(void) {
     const char* s = getenv("PORT_DIR");
     return s != NULL ? s : "";
 }
+const char* f_host_music_dir(void) {  // and that of data.fpk; PORT_GAME: as in the badge's build for tests
+    const char* s = getenv("PORT_GAME");
+    return s != NULL ? s : f_host_dir();
+}
 int64_t f_host_us(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -386,7 +390,7 @@ int main(int argc, char** argv) {
         interrupts(atoi(getenv("PORT_INTERRUPTS")));
     }
 #endif
-    f_pack_start(f_host_dir());
+    f_pack_start(f_host_music_dir());
     const int code = forsaken_main(argc, argv);
     f_host_exit(code);
 }

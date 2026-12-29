@@ -8,7 +8,7 @@
 
 #include "../components/forsaken/port/f_music.c"
 #define CHECK(x) ((x) ? (void)0 : (fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x), abort()))
-const char* f_host_dir(void) { return ""; }
+const char* f_host_music_dir(void) { return ""; }
 int64_t f_host_us(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000ll + t.tv_nsec / 1000; }
 void    f_host_sleep_ms(int n) { usleep(n * 100); }
 void    f_log(const char* format, ...) {}

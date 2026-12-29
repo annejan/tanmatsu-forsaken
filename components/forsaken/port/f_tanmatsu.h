@@ -8,6 +8,11 @@
 #define F_SD_MOUNT "/sd"
 #define F_FOLDER   "/forsaken"
 #define F_GAME_DIR F_SD_MOUNT F_FOLDER
+#ifdef FORSAKEN_TEST  // make build TEST=1: all that the app writes, and run.txt
+#define F_OWN_DIR  F_GAME_DIR "/test"
+#else
+#define F_OWN_DIR  F_GAME_DIR
+#endif
 #define F_FOOTER   "Power button: back to the launcher"
 
 void f_tanmatsu_start(void);  // starts the game on a task of its own and returns

@@ -44,7 +44,7 @@ static f_music_stats_t stats;
 static struct { char level[24]; int track; } tracks[64];
 static int track_count = -1;
 static void path_of(char* to, size_t size, const char* name) {
-    snprintf(to, size, "%s%smusic/%s", f_host_dir(), f_host_dir()[0] ? "/" : "", name);
+    snprintf(to, size, "%s%smusic/%s", f_host_music_dir(), f_host_music_dir()[0] ? "/" : "", name);
 }
 bool f_music_there(void) {
     if (track_count < 0) {

@@ -54,6 +54,7 @@ extern MENUSTATE   MenuState;
 bool StartASinglePlayerGame(void*);
 bool InitLevels(char*);
 extern int  outside_map;
+extern unsigned node_check_ms;
 extern SLIDER MusicSlider;
 extern char MusicLabel[], MusicLabelInGame[];
 
@@ -294,7 +295,7 @@ static bool save_and_load(uint32_t now, uint32_t since) {  // true once, when th
     return false;
 }
 
-static uint32_t refreshes_was, late_was, gaps_was, mission_ms;
+static uint32_t refreshes_was, late_was, gaps_was, mission_ms, start_took;
 static void     result(const char* name, const char* how) {
     if (watchdog_s <= 0) {
         return;
@@ -305,8 +306,8 @@ static void     result(const char* name, const char* how) {
     f_host_refreshes(&refreshes, &late);
     f_host_memory(&m);
     f_music_stats(&b);
-    f_run_result("%s: %s after %u s%s%s | %u refreshes, %u late | %u music gaps | lowest PSRAM %u kB since the start of the app", name, how,
-                 (unsigned)(f_host_ms() - mission_ms) / 1000, saved, speeds, (unsigned)(refreshes - refreshes_was), (unsigned)(late - late_was),
+    f_run_result("%s: %s after %u s | start %u ms%s%s | %u refreshes, %u late | %u music gaps | lowest PSRAM %u kB since the start of the app", name, how,
+                 (unsigned)(f_host_ms() - mission_ms) / 1000, (unsigned)start_took, saved, speeds, (unsigned)(refreshes - refreshes_was), (unsigned)(late - late_was),
                  (unsigned)(b.gaps - gaps_was), (unsigned)(m.psram_lowest / 1000));
     refreshes_was = refreshes, late_was = late, gaps_was = b.gaps;
     speeds[0] = saved[0] = 0;
@@ -337,6 +338,8 @@ void run_frame(void) {
     }
     if (f_in_flight() && LevelNum != level_was && LevelNum >= 0) {
         level_was = LevelNum;
+        start_took = now - mission_ms > node_check_ms ? now - mission_ms - node_check_ms : 0;
+        node_check_ms = 0;
         since_ms  = now;
         looking   = false;
         f_memory_t m;

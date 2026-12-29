@@ -11,6 +11,7 @@ extern "C" {
 #endif
 
 const char* f_host_dir(void);  // the game's folder, absolute, without a slash at the end; "" for the current one
+const char* f_host_music_dir(void);  // where the folder music is: the same, but in a build for tests
 int64_t     f_host_us(void);
 uint32_t    f_host_ms(void);  // the engine's clock
 void        f_host_sleep_ms(int ms);

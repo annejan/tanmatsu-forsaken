@@ -2503,6 +2503,176 @@ index 12c5b79..47b5950 100755
  		}
  		// changed collision perspective
  		if ( OldColPerspective != ColPerspective )
+diff --git a/node.c b/node.c
+index e04d91d..d810e5f 100755
+--- a/node.c
++++ b/node.c
+@@ -36,6 +36,9 @@
+ #include "lines.h"
+ 
+ #include "collision.h"
++#ifdef FORSAKEN_PORT
++#include "f_host.h"
++#endif
+ 
+ /*===================================================================
+ 		Defines
+@@ -55,11 +58,17 @@ extern	ENEMY	*	FirstEnemyUsed;
+ 
+ NODENETWORKHEADER	NodeNetworkHeader;
+ void SetNetworkDistance( void );
++#ifdef FORSAKEN_NODE_CHECK
++static void NodeCheck( unsigned new_us );
++#endif
+ extern	MLOADHEADER		Mloadheader;
+ extern	MCLOADHEADER	MCloadheader;
+ extern	MCLOADHEADER	MCloadheadert0;
+ 
+ float	* NodeArray = NULL;
++#ifdef FORSAKEN_PORT
++unsigned node_check_ms;	// what the comparison took ( FORSAKEN_NODE_CHECK ), for run.c, which times the start
++#endif
+ 
+ NODE *	NodeInGroup[MAXGROUPS];
+ 
+@@ -302,7 +311,20 @@ bool Nodeload( char * Filename )
+ 	NodeNetworkHeader.State = true;
+ 
+ #ifndef LOAD_PRECALC_NODE_DISTANCE_TABLE
++#ifdef FORSAKEN_PORT
++	{
++		const int64_t t = f_host_us();
++		unsigned us;
++		SetNetworkDistance();
++		us = (unsigned)( f_host_us() - t );
++		f_log( "the ways between %d nodes: %u us", (int) NodeNetworkHeader.NumOfNodes, us );
++#ifdef FORSAKEN_NODE_CHECK
++		NodeCheck( us );
++#endif
++	}
++#else
+ 	SetNetworkDistance();
++#endif
+ #endif
+ 	
+ 	return true;
+@@ -523,6 +545,7 @@ void ShowNodeNetwork( u_int32_t NetMask )
+ 
+ 
+ 
++#ifdef FORSAKEN_NODE_CHECK	// the old way, by every path there is: only to compare the two tables, NodeCheck() below
+ /*===================================================================
+ 	Procedure	:		Recursive Node Dsistance Find.....
+ 	Input		:		NODE * Node
+@@ -562,7 +585,7 @@ void NodeRecurse( NODE * NodeFrom , NODE * NodeTo , float Distance )
+ 				:		int32_t	Network
+ 	Output		:		Nothing
+ ===================================================================*/
+-void SetNetworkDistance( void )
++static void SetNetworkDistanceOld( void )
+ {
+ 	int e,o,v;
+ 	NODE * NodeFrom;
+@@ -616,6 +639,99 @@ void SetNetworkDistance( void )
+ 	}
+ }
+ 
++#endif	// FORSAKEN_NODE_CHECK
++
++/*===================================================================
++	Procedure	:		The way from each node to each other one, over the links ( Dijkstra )
++				:		The old way followed every path that was shorter than the last one: up to 11 seconds on the badge
++	Input		:		Nothing
++	Output		:		Nothing
++===================================================================*/
++void SetNetworkDistance( void )
++{
++	static u_int16_t open[ MAXNODES ];	// nodes with a way that may still become shorter; each comes here once
++	int e, i, k, best, count;
++	const int nodes = NodeNetworkHeader.NumOfNodes;
++
++	if( !NodeNetworkHeader.State )
++		return;
++
++	for( e = 0 ; e < nodes ; e++ )
++	{
++		float * way = NodeArray + e * nodes;
++
++		for( i = 0 ; i < nodes ; i++ )
++			way[ i ] = -1.0F;	// no way
++		way[ e ] = 0.0F;
++		open[ 0 ] = e;
++		count = 1;
++
++		while( count > 0 )
++		{
++			NODE * Node;
++
++			for( best = 0, k = 1 ; k < count ; k++ )
++			{
++				if( way[ open[ k ] ] < way[ open[ best ] ] )
++					best = k;
++			}
++			Node = NodeNetworkHeader.FirstNode + open[ best ];
++			open[ best ] = open[ --count ];
++
++			for( i = 0 ; i < Node->NumOfLinks ; i++ )
++			{
++				NODE * To = Node->NodeLink[ i ];
++				float Distance = way[ Node->NodeNum ] + DistanceVector2Vector( &Node->Pos , &To->Pos );
++
++				if( way[ To->NodeNum ] == -1.0F )
++				{
++					way[ To->NodeNum ] = Distance;
++					open[ count++ ] = To->NodeNum;
++				}
++				else if( Distance < way[ To->NodeNum ] )
++					way[ To->NodeNum ] = Distance;
++			}
++		}
++	}
++}
++
++#ifdef FORSAKEN_NODE_CHECK
++// Both tables, bit for bit, and what each took. Once for a mission: the load of a saved game is timed without it
++static void NodeCheck( unsigned new_us )
++{
++	static int checked;
++	const int nodes = NodeNetworkHeader.NumOfNodes;
++	const size_t size = nodes * nodes * sizeof( float );
++	float * table = NodeArray;
++	int i, links = 0, differ = 0, none = 0;
++	float most = 0.0F;
++	int64_t t;
++
++	if( nodes == checked || ( NodeArray = (float*) malloc( size + !size ) ) == NULL )
++	{
++		NodeArray = table;
++		return;
++	}
++	checked = nodes;
++	t = f_host_us();
++	SetNetworkDistanceOld();
++	t = f_host_us() - t;
++	for( i = 0 ; i < nodes ; i++ )
++		links += NodeNetworkHeader.FirstNode[ i ].NumOfLinks;
++	for( i = 0 ; i < nodes * nodes ; i++ )
++	{
++		differ += memcmp( &table[ i ], &NodeArray[ i ], sizeof( float ) ) != 0;
++		none += table[ i ] == -1.0F;
++		most = table[ i ] > most ? table[ i ] : most;
++	}
++	f_log( "NODES %d, links %d: %d of %d ways DIFFER, %d without a way, longest %.0f | old %.1f ms, new %.1f ms", nodes, links, differ,
++		nodes * nodes, none, most, t / 1000.0, new_us / 1000.0 );
++	free( NodeArray );
++	NodeArray = table;
++	node_check_ms = (unsigned)( t / 1000 );
++}
++#endif
++
+ 
+ /*===================================================================
+ 	Procedure	:		Find the nearest node for an object using its network number..
 diff --git a/node.h b/node.h
 index 9dc00c0..fd0a661 100755
 --- a/node.h

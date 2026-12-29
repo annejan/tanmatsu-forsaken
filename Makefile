@@ -13,7 +13,7 @@ DEVICE ?= tanmatsu
 # Application metadata
 APP_SLUG ?= com.annejan.forsaken
 APP_TITLE ?= Forsaken
-APP_REVISION ?= 1
+APP_REVISION ?= 2
 APP_DIR ?= /int/apps/$(APP_SLUG)
 
 # Build parameters
@@ -23,6 +23,16 @@ RELEASE ?= 0
 ifeq ($(RELEASE), 1)
 VARIANT := -release
 VARIANT_SDKCONFIG := ;sdkconfigs/release
+endif
+# TEST=1: a build for scripts, with a log and in a build folder of its own. All that it writes goes to /sd/forsaken/test, where
+# its run.txt is too; a player's saves and settings stay as they are. The game's data and music are the player's. It also compares the
+# enemies' table of ways with the one of the old engine (FORSAKEN_NODE_CHECK).
+TEST ?= 0
+ifeq ($(TEST), 1)
+ifeq ($(RELEASE), 1)
+$(error "RELEASE=1 or TEST=1, not both")
+endif
+VARIANT := -test
 endif
 IDF_VERSION ?= v6.0.2
 BUILD ?= build/$(DEVICE)$(VARIANT)
@@ -47,7 +57,7 @@ else
 $(error "This port runs on the Tanmatsu only: DEVICE=tanmatsu")
 endif
 
-IDF_PARAMS := -B $(BUILD) -DFORSAKEN_RELEASE=$(RELEASE) -DDEVICE=$(DEVICE) -DSDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" -DSDKCONFIG=$(SDKCONFIG) -DIDF_TARGET=$(IDF_TARGET)
+IDF_PARAMS := -B $(BUILD) -DFORSAKEN_RELEASE=$(RELEASE) -DFORSAKEN_TEST=$(TEST) -DDEVICE=$(DEVICE) -DSDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" -DSDKCONFIG=$(SDKCONFIG) -DIDF_TARGET=$(IDF_TARGET)
 
 export IDF_PATH
 export IDF_TOOLS_PATH

@@ -1,6 +1,6 @@
 # Notes: Forsaken on the Tanmatsu
 
-State on 2026-12-29: 0.1.0 is prepared. Build 4ba67e5 ran 30 missions on a badge by script (next section). Earlier builds were flown by hand, this one by nobody. The build for the release is the same game without a log.
+State on 2026-12-29: 0.1.0 is released. 0.1.1 is prepared, with one repair: three missions load faster (next section). Nobody has played 0.1.1, and it has not run on a badge yet.
 
 ## All missions on the badge
 
@@ -42,13 +42,33 @@ crash, 0 late of 34,932 and 10,884 refreshes, no gap in the music, lowest free P
 | Fishy (`fishy`) | 32 / 32 | 29 / 22 | 1.0 | 4.1 |
 | The Pit (`final`) | 49 / 48 | 60 / 35 | 0.3 | 1.9 |
 
-**Why three missions load slowly** (`powerdown`, `stableizers`, `ramqan`; for 0.1.1). It is not the card: the log has one step of 6.6 s in `stableizers` and 11.0 s in `ramqan` without a picture, after the files, and the start of the mission has the
-same step as the load of a save. The time goes into the network of the enemies' ways: `SetNetworkDistance()` in `node.c` looks for the shortest way between all places by walking every way again and again (`NodeRecurse()`), which grows
-steeply where the ways have many loops. `Nodeload()` alone takes 261 ms in `ramqan`, 284 in `powerdown` and 148 in `stableizers` on a PC, and 3 to 13 ms in `aztec64`, `biolab` and `azt-sp01`, whose files are of like size or larger (measured).
-Dijkstra's way from each place would give the same distances in a few milliseconds (not tried). The files themselves do not change, so the table could also be kept on the card.
+**Why three missions loaded slowly in 0.1.0** (`powerdown`, `stableizers`, `ramqan`). It was not the card: the log had one step of 6.6 s in `stableizers` and 11.0 s in `ramqan` without a picture, after the files, and the start of the mission had the
+same step as the load of a save. `SetNetworkDistance()` in `node.c` makes a table of the shortest ways between all places where enemies go. It walked every way again and again (`NodeRecurse()`), which grows steeply where the ways have many loops.
+
+**Repaired in 0.1.1**: Dijkstra's way from each place, with the same function for the length of a link. The old one stays in the source for the comparison only (`FORSAKEN_NODE_CHECK`: `NODECHECK=1 host/port/build.sh`, and `make build TEST=1` on the badge).
+Measured on the PC on 2026-12-29, 32 bits, one core, all 32 missions: 0 of 1,917,059 distances differ, bit for bit. Milliseconds for the table, one run:
+
+| Mission | Places | Links | 0.1.0 | 0.1.1 |
+|---|---|---|---|---|
+| `ramqan` | 246 | 936 | 218.8 | 1.4 |
+| `powerdown` | 244 | 724 | 152.2 | 0.9 |
+| `stableizers` | 225 | 1041 | 137.9 | 1.8 |
+| `temple` | 278 | 704 | 70.1 | 1.0 |
+| `genstation` | 153 | 452 | 30.9 | 0.5 |
+| `nuken64` | 122 | 420 | 28.3 | 0.7 |
+| `munitions` | 144 | 439 | 27.5 | 0.4 |
+| `fishy` | 373 | 880 | 15.9 | 1.4 |
+| `fedbankv` | 352 | 866 | 13.6 | 2.2 |
+| `azt-sp01` | 412 | 902 | 12.5 | 2.5 |
+
+The other 22 took at most 12 ms before and at most 2.5 now. Two runs differ by up to a fifth in the old way's time. The time on the badge is in the log, "the ways between ... nodes".
+
+The two versions also play the same: 32 missions, 20 seconds of flight with nobody at the keys, then a save, with 0.1.0 and with 0.1.1 on the PC (addresses not random). All pairs have the same size, and the only bytes that differ are
+addresses of objects and bytes that also differ between two runs of 0.1.0 (values that were never set). The format of a save did not change: 0.1.1 loaded the 32 saves of 0.1.0 through the menu.
 
 ## The build for the badge
 
+- `make build TEST=1` is for scripts: `run.txt`, the logs, saves and settings are in `/sd/forsaken/test`, and nothing else on the card is written. The data and the music are the player's; it needs `data.fpk`.
 - `tools/get_engine.sh`, `git submodule update --init`, `make build` (ESP-IDF 6.0.2, two compiler jobs).
 - The port kit is at commit 01adb95, which is on GitHub.
 - `python3 tools/mkcard.py <the game's folder, or GOG's installer for Linux>` makes the folder for the card with the three tools below. From an empty folder it gives the data that the tests used, less two

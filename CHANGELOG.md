@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Old Power Station, Tolchok Foundry and Ramqan's Lair start faster, and so do their saved games: the engine's search for the enemies' ways took up to 11 seconds there, without a picture. The ways that it finds are the same.
+- Saved games of 0.1.0 work.
+- For tests: `make build TEST=1` writes only in `/sd/forsaken/test`.
+
 ## 0.1.0
 
 The first version.

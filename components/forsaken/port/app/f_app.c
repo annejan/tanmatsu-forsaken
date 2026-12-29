@@ -79,6 +79,9 @@ static bool copy_data_images(void) {
 
 // ---- What the engine asks for ----
 const char* f_host_dir(void) {
+    return F_OWN_DIR;
+}
+const char* f_host_music_dir(void) {
     return F_GAME_DIR;
 }
 int64_t f_host_us(void) {
@@ -364,7 +367,7 @@ static void game_main(void* arg) {
     static const char* const folders[] = {"configs", "pilots", "savegame", "scripts", "logs"};
     for (size_t i = 0; i < sizeof(folders) / sizeof(folders[0]); i++) {
         char path[64];
-        snprintf(path, sizeof(path), F_GAME_DIR "/%s", folders[i]);
+        snprintf(path, sizeof(path), F_OWN_DIR "/%s", folders[i]);
         mkdir(path, 0777);
     }
     if (!copy_data_images()) {

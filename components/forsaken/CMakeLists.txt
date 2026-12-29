@@ -35,6 +35,9 @@ set_source_files_properties(${engine_srcs} ${glue_srcs} PROPERTIES COMPILE_OPTIO
 set_property(SOURCE ${engine}/main.c APPEND PROPERTY COMPILE_OPTIONS -Dmain=forsaken_main)
 set_source_files_properties(port/f_vorbis.c PROPERTIES COMPILE_OPTIONS "-w;-fsingle-precision-constant;-fno-strict-aliasing")
 target_compile_options(${COMPONENT_LIB} PRIVATE -O2 -msmall-data-limit=0)
+if(FORSAKEN_TEST)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE FORSAKEN_TEST=1 FORSAKEN_NODE_CHECK=1)
+endif()
 
 # ESP-IDF can put only data without start values in PSRAM (linker.lf). The engine's 0.5 MB with start values go there by
 # tools/data_image_cc.py, which runs in front of the compiler for the files that have -DSW_DATA_IMAGE=1.
