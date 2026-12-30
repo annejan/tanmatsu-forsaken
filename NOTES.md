@@ -14,6 +14,9 @@ State on 2026-12-30: 0.1.1 is released and in the store. 0.1.2 is prepared (next
 - **The kit's repair of picolibc** (`CONFIG_TPK_PICOLIBC_FIX`) in place of the port's own copy, which is the same code.
 - **The panel has two buffers** (`num_fbs = 2`). With one, tpk_display of 0.1.1 drew into a third block of the same size and copied it; the kit now draws into the one that shows, where a picture can have a seam. Two buffers take the memory that 0.1.1 took.
 - `CONFIG_TPK_START_ENTRY` is off: this port had no entry point of its own, so nothing had to be replaced.
+- **Tested on the PC, 2026-12-30** (32 bits): all 32 missions with save, load and rooms under address checks, only the six known reports, at most 46 ms without a picture or a file; 32 saves of 0.1.0, one of each mission, load through the menu; 14 cases with a folder or a part
+  of the data missing, none crashes; 12 runs of 300 random steps in the menus, by keys and by pad, of the title and in flight, no crash.
+- **An old fault that those steps found, not repaired:** the line "MENU COLOUR" can be set to "disabled", which is -1, and the menus' text then takes its colour from three bytes in front of the table (`Print4x5Text()`). It only reads, and the colour is some other one.
 - `run.txt` has two new words: `menu 75` (seconds in the first menu) and, in the build for tests, `hang` (the game stands still after the last mission: a report must follow after 60 s).
 
 
