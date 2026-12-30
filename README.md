@@ -13,7 +13,8 @@ You need your own copy of the game, *Forsaken Remastered* from
 Version 0.1.2: single player, all 32 missions of Forsaken Remastered, with sound, music and saved games. What was tested, and how:
 
 - **Nobody has played this version by hand.** It is 0.1.1 with a newer port kit: a report when the app hangs or crashes, and small repairs (`CHANGELOG.md`). 0.1.1 was 0.1.0 with one repair, in the load of a mission. On a PC, 20 seconds of each mission without a player ended
-  in the same state with both. The tests on the badge below are of 0.1.0. Builds before 0.1.0 were played by hand, by the badge's owner on 28 December 2026: the menus with keys and gamepad,
+  in the same state with both. On the badge it ran by script on 30 December 2026: the menu, and Ramqan's Lair with a save, a load and all rooms, without a late refresh in 5,949 and without a gap in the music; and a game that stood still
+  on purpose, which ended in the launcher with a report. The tests on the badge below are of 0.1.0. Builds before 0.1.0 were played by hand, by the badge's owner on 28 December 2026: the menus with keys and gamepad,
   about two minutes in Volcano and, with build 9032019, 71 seconds in Bio-Lab, with a USB gamepad and with sound: "very playable".
 - **By script on the badge, 29 December 2026** (build 4ba67e5, the same game with a log): 30 of the 32 missions. All 30 started, saved, loaded that save,
   showed all their rooms and left. No crash, no late refresh of the panel in 46,121, no gap in the music, never less than 6.6 MB of memory free.

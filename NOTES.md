@@ -1,6 +1,6 @@
 # Notes: Forsaken on the Tanmatsu
 
-State on 2026-12-30: 0.1.1 is released and in the store. 0.1.2 is prepared (next section): port kit 0.3.0. It has not run on a badge yet, and nobody has played it. 0.1.1 by script on the badge (test build of 118628b, 2026-12-29): the three missions start in 2.6, 4.5 and 4.6 s, load a save in 3.1, 2.2 and 2.5 s (10.5, 8.5 and 13.0 before), 0 of 5,883 refreshes late, 0 gaps in the music, and the old and new tables are the same there too: the old one takes 6.3 s in stableizers and 10.6 s in ramqan, the new one 0.05 s.
+State on 2026-12-30: 0.1.1 is released and in the store. 0.1.2 is prepared (next section): port kit 0.3.0. It ran on the badge by script (end of the next section), and nobody has played it by hand. 0.1.1 by script on the badge (test build of 118628b, 2026-12-29): the three missions start in 2.6, 4.5 and 4.6 s, load a save in 3.1, 2.2 and 2.5 s (10.5, 8.5 and 13.0 before), 0 of 5,883 refreshes late, 0 gaps in the music, and the old and new tables are the same there too: the old one takes 6.3 s in stableizers and 10.6 s in ramqan, the new one 0.05 s.
 
 ## 0.1.2: a start and a game that hang leave a report
 
@@ -18,6 +18,20 @@ State on 2026-12-30: 0.1.1 is released and in the store. 0.1.2 is prepared (next
   of the data missing, none crashes; 12 runs of 300 random steps in the menus, by keys and by pad, of the title and in flight, no crash.
 - **An old fault that those steps found, not repaired:** the line "MENU COLOUR" can be set to "disabled", which is -1, and the menus' text then takes its colour from three bytes in front of the table (`Print4x5Text()`). It only reads, and the colour is some other one.
 - `run.txt` has two new words: `menu 75` (seconds in the first menu) and, in the build for tests, `hang` (the game stands still after the last mission: a report must follow after 60 s).
+- **On the badge by script, 2026-12-30** (commit 2da1180), 75 s in the menu, then ramqan with save, load and all rooms. All passed, no `crash.txt` from runs 1 and 3:
+
+  | | Test build | Release build |
+  |---|---|---|
+  | Start of the mission, save, load | 2177, 709, 2551 ms | 2201, 721, 2511 ms |
+  | Pictures a second: start place, rooms, slowest tenth of the rooms | 32.5, 51.9, 38.1 | 32.5, 50.6, 38.1 |
+  | Late refreshes, gaps in the music | 0 of 6668, 0 | 0 of 5949, 0 |
+  | Longest without a picture or a file: up to the end of the menu, in the mission | 2565, 10703 ms | 2374, 214 ms |
+  | Least PSRAM free | 10973 kB | 10998 kB |
+
+  The 10.7 s are the old enemies' table, which only the test build still computes, to compare.
+- **The report works in this app** (run 2, test build with `hang`): after 60 s the badge restarted by itself into the launcher, and `crash.txt` says "The previous run stalled for 60 s", with `f-game` in the list of tasks. A crash and a start that hangs were not tried with this app.
+- **The 2.4 to 2.6 s before the end of the menu are the start, not a stop in the menu.** The first gap counts from the reset, because `progress_ms` begins at 0, and ends at the first piece of `data.fpk` that is read: settings, badge, card and log. In the menu itself the log of the test build has 57.3 to
+  60.3 pictures a second in each of its 74 lines, one a second. Read from the code and the log, not timed apart: the log of 0.1.1 has `data.fpk` open at 3.15 s on the log's clock, which starts earlier than the timer. The player sees the launcher's screen and then "Forsaken is starting..." in that time.
 
 
 ## All missions on the badge
