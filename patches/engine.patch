@@ -1601,7 +1601,7 @@ index 652fadf..e459c09 100755
  
  			if ( Mloadheader->Group[group].colour_cell_pnt[i] )
 diff --git a/models.c b/models.c
-index 33335cb..d70eb0f 100755
+index 33335cb..c3f13f6 100755
 --- a/models.c
 +++ b/models.c
 @@ -47,7 +47,7 @@ extern	MLOADHEADER		Mloadheader;
@@ -2045,8 +2045,12 @@ index 33335cb..d70eb0f 100755
  								{
  									Msg( "ModelDisp() ExecuteMxloadHeader for %s Failed\n",
  										&ModelNames[ Models[i].ModelNum ].Name[ 0 ] );
-@@ -1523,12 +1583,13 @@ bool ReleaseTitleModels( )
+@@ -1521,14 +1581,17 @@ bool ReleaseTitleModels( )
+ 		{
+ 			if( TitleModelSet[i].LoadEnable )
  			{
++				if( TitleModelSet[i].DoIMorph ? !MxaModelHeaders[i] : !ModelHeaders[i] )
++					continue;	// as in ReleaseModels()
  				if( TitleModelSet[i].DoIMorph )
  				{
 -					ReleaseMxaloadheader( &MxaModelHeaders[i] );
@@ -2061,8 +2065,12 @@ index 33335cb..d70eb0f 100755
  			}
  		}
  		else break;
-@@ -1551,12 +1612,13 @@ bool ReleaseModels( )
+@@ -1549,14 +1612,17 @@ bool ReleaseModels( )
+ 		{
+ 			if( ModelNames[i].LoadEnable )
  			{
++				if( ModelNames[i].DoIMorph ? !MxaModelHeaders[i] : !ModelHeaders[i] )
++					continue;	// the start ended before this model was loaded, as with a missing folder
  				if( ModelNames[i].DoIMorph )
  				{
 -					ReleaseMxaloadheader( &MxaModelHeaders[i] );
@@ -2077,7 +2085,7 @@ index 33335cb..d70eb0f 100755
  			}
  		}
  		else break;
-@@ -2250,20 +2312,20 @@ void ProcessModels( void )
+@@ -2250,20 +2316,20 @@ void ProcessModels( void )
  
  					if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  					{
@@ -2106,7 +2114,7 @@ index 33335cb..d70eb0f 100755
  						}
  					}
  
-@@ -2714,20 +2776,20 @@ void ProcessModels( void )
+@@ -2714,20 +2780,20 @@ void ProcessModels( void )
  
  					if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  					{
@@ -2135,7 +2143,7 @@ index 33335cb..d70eb0f 100755
  						}
  					}
  
-@@ -3171,7 +3233,7 @@ bool TintModel( u_int16_t Model, float RF, float GF, float BF, float TF )
+@@ -3171,7 +3237,7 @@ bool TintModel( u_int16_t Model, float RF, float GF, float BF, float TF )
  	MXLOADHEADER	*		DstMloadheader;
  	COLOR				Colour;
  
@@ -2144,7 +2152,7 @@ index 33335cb..d70eb0f 100755
  
  	Colour = RGBA_MAKE( (u_int8_t) RF, (u_int8_t) GF, (u_int8_t) BF, (u_int8_t) TF );
  	if( !Colour ) return false;
-@@ -3644,7 +3706,7 @@ bool ShadeModel( u_int16_t Model, MATRIX * Matrix, float ZTrans, float Range )
+@@ -3644,7 +3710,7 @@ bool ShadeModel( u_int16_t Model, MATRIX * Matrix, float ZTrans, float Range )
  	float					RF, GF, BF, TF;
  	VECTOR					TempPoint;
  
@@ -2153,7 +2161,7 @@ index 33335cb..d70eb0f 100755
  
  	for( Group = 0; Group < DstMloadheader->num_groups; Group++ )
  	{
-@@ -3739,7 +3801,7 @@ bool LightModel( u_int16_t Model, VECTOR * Pos )
+@@ -3739,7 +3805,7 @@ bool LightModel( u_int16_t Model, VECTOR * Pos )
  	return true;
  #endif
  
@@ -2162,7 +2170,7 @@ index 33335cb..d70eb0f 100755
  
  	LightPnt = FirstLightVisible;
  	
-@@ -3842,7 +3904,7 @@ bool LightModel2( u_int16_t Model, VECTOR * Pos )
+@@ -3842,7 +3908,7 @@ bool LightModel2( u_int16_t Model, VECTOR * Pos )
  	return true;
  #endif
  
@@ -2171,7 +2179,7 @@ index 33335cb..d70eb0f 100755
  
  	LightPnt = FirstLightVisible;
  	
-@@ -3947,7 +4009,7 @@ bool LightMxModel( u_int16_t Model, VECTOR * Pos, float RF, float GF, float BF,
+@@ -3947,7 +4013,7 @@ bool LightMxModel( u_int16_t Model, VECTOR * Pos, float RF, float GF, float BF,
  	return true;
  #endif
  
@@ -2180,7 +2188,7 @@ index 33335cb..d70eb0f 100755
  
  	if( DstMloadheader->state == true )
  	{
-@@ -4054,7 +4116,7 @@ bool LightMxaModel( u_int16_t Model, VECTOR * Pos, float RF, float GF, float BF,
+@@ -4054,7 +4120,7 @@ bool LightMxaModel( u_int16_t Model, VECTOR * Pos, float RF, float GF, float BF,
  	return true;
  #endif
  
@@ -2189,7 +2197,7 @@ index 33335cb..d70eb0f 100755
  
  	if( DstMloadheader->state == true )
  	{
-@@ -5502,20 +5564,20 @@ void SetupModelSpotFX( u_int16_t i )
+@@ -5502,20 +5568,20 @@ void SetupModelSpotFX( u_int16_t i )
  
  	if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  	{
@@ -2218,7 +2226,7 @@ index 33335cb..d70eb0f 100755
  		}
  	}
  
-@@ -5912,7 +5974,7 @@ void RefreshModel( u_int16_t model )
+@@ -5912,7 +5978,7 @@ void RefreshModel( u_int16_t model )
  	VECTOR point;
  	MATRIX Mat_R;
  
@@ -2227,7 +2235,7 @@ index 33335cb..d70eb0f 100755
  
  	BuildRotMatrix( Models[ model ].Rot.x, Models[ model ].Rot.y, Models[ model ].Rot.z, &Mat_R);
  	
-@@ -6273,20 +6335,20 @@ bool ReinitSpotFXSFX( u_int16_t i )
+@@ -6273,20 +6339,20 @@ bool ReinitSpotFXSFX( u_int16_t i )
  
  	if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  	{
@@ -2256,7 +2264,7 @@ index 33335cb..d70eb0f 100755
  		}
  	}
  
-@@ -6373,6 +6435,7 @@ void SetShipsVisibleFlag( void )
+@@ -6373,6 +6439,7 @@ void SetShipsVisibleFlag( void )
  	}
  }
  
@@ -2264,7 +2272,7 @@ index 33335cb..d70eb0f 100755
  /*===================================================================
  	Procedure	:	Enable and Disable Models dependant on
  				:	Level/Game mode
-@@ -6383,7 +6446,24 @@ void EnableRelavantModels( MODELNAME * ModelNamesPtr )
+@@ -6383,7 +6450,24 @@ void EnableRelavantModels( MODELNAME * ModelNamesPtr )
  {
  	if( !ModelNamesPtr ) return;
  	if( ModelNamesPtr != &ModelNames[0] ) return;
@@ -2289,7 +2297,7 @@ index 33335cb..d70eb0f 100755
  	if( ( ChangeLevel_MyGameStatus == STATUS_SinglePlayer ) ||
  		( ChangeLevel_MyGameStatus == STATUS_PostStartingSinglePlayer ) ||
  		( ChangeLevel_MyGameStatus == STATUS_TitleLoadGamePostStartingSinglePlayer) )
-@@ -6487,20 +6567,20 @@ void KillAllBikeEngines( void )
+@@ -6487,20 +6571,20 @@ void KillAllBikeEngines( void )
  			case MODFUNC_ProcessSpotFX:
  				if( ModelNames[ Models[i].ModelNum ].DoIMorph )
  				{

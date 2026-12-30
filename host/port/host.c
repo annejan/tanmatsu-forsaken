@@ -37,6 +37,20 @@ int64_t f_host_us(void) {
     return t.tv_sec * 1000000ll + t.tv_nsec / 1000;
 }
 uint32_t f_host_ms(void) { return ms; }
+// Real milliseconds, as the badge's stall detector counts them
+static int64_t  progress_us;
+static uint32_t longest_ms;
+void f_host_progress(void) {
+    const int64_t  now = f_host_us();
+    const uint32_t gap = progress_us != 0 ? (uint32_t)((now - progress_us) / 1000) : 0;
+    longest_ms         = gap > longest_ms ? gap : longest_ms;
+    progress_us        = now;
+}
+uint32_t f_host_longest_ms(void) {
+    const uint32_t l = longest_ms;
+    longest_ms       = 0;
+    return l;
+}
 void     f_host_sleep_ms(int n) { ms += n; }
 void     f_host_log(const char* line) {
     const size_t n = strlen(line);
@@ -78,7 +92,7 @@ void f_host_refreshes(uint32_t* all, uint32_t* late) {
     *all = *late = 0;
 }
 void f_host_exit(int code) {
-    fprintf(stderr, "%d: EXIT %d, heap at most %u kB, now %u\n", picture, code, (unsigned)(heap_most / 1000), (unsigned)(heap_now / 1000));
+    fprintf(stderr, "%d: EXIT %d, longest %u ms without a picture or a file, heap at most %u kB, now %u\n", picture, code, (unsigned)longest_ms, (unsigned)(heap_most / 1000), (unsigned)(heap_now / 1000));
     exit(code);
 }
 void* f_host_fast_memory(size_t n) {
@@ -304,6 +318,7 @@ bool f_host_leaving(void) {
 }
 
 void f_host_show(const uint16_t* p) {
+    f_host_progress();
     read_script();
 #ifdef __riscv
 #ifdef SOUND_PRICE  // the price of the mixer, in the place of the triangles

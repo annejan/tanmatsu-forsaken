@@ -13,9 +13,11 @@
 #else
 #define F_OWN_DIR  F_GAME_DIR
 #endif
+#define F_CRASH    F_OWN_DIR "/crash.txt"  // what ended the last run, when it was no player
 #define F_FOOTER   "Power button: back to the launcher"
 
 void f_tanmatsu_start(void);  // starts the game on a task of its own and returns
+void f_start_over(void);      // the start's steps have no limit from here on (tpk_start.h): the first picture, or the way out
 void f_tanmatsu_quit(void);   // back to the launcher from any task; does not return
 
 void f_screen_show(const char* message, const char* footer);

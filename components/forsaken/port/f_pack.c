@@ -55,6 +55,7 @@ static uint8_t* read_at(uint32_t at, uint32_t size) {
         return NULL;
     }
     for (uint32_t have = 0; have < size;) {
+        f_host_progress();
         const int n = read(file, d + have, whole - have);
         if (n <= 0) {
             free(d);
@@ -224,7 +225,7 @@ static open_t* load(const entry_t* e) {
 // In pieces of 16 kB. A file of fopen() has a buffer of CONFIG_FATFS_VFS_FSTAT_BLKSIZE, 8192 bytes in this app: a saved game
 // of 400 kB is about 50 writes that way and 25 this way. One of funopen(), as here, has 128 bytes that go to disk_write(), so to
 // memory. That small buffer often fills to its last byte, where picolibc 1.8.10 writes one byte too far
-// (components/picolibc_put_fix has the repair).
+// (the port kit has the repair: CONFIG_TPK_PICOLIBC_FIX).
 #define PIECE (16 * 1024)
 typedef struct {
     int      fd;
@@ -236,6 +237,7 @@ typedef struct {
 } disk_t;
 static bool disk_out(disk_t* d) {
     for (uint32_t done = 0; done < d->at && !d->bad;) {
+        f_host_progress();
         const int n = write(d->fd, d->piece + done, d->at - done);
         d->bad      = n <= 0;
         done       += d->bad ? 0 : (uint32_t)n;
@@ -268,6 +270,7 @@ static int disk_read(void* c, char* to, int n) {
 #endif
     disk_t* d = c;
     if (d->at == d->have) {
+        f_host_progress();
         const int got = read(d->fd, d->piece, PIECE);
         if (got < 0) {
             return -1;

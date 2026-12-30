@@ -369,6 +369,6 @@ direct_dependencies:
 - badgeteam/hid-host
 - espressif/usb_host_hid
 - idf
-manifest_hash: 1df8c1b942f7212e5e2e156250168cc9f5de936f1961bbc89c9eb8c89bb31574
+manifest_hash: a0be15c2bb05365ea1c71420b1a97e66f0d225ecee9eccbfad0f198392e5dc13
 target: esp32p4
 version: 3.0.0

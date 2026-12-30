@@ -65,8 +65,13 @@ CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0
 # The renderer waits for the panel in steps of 1 ms.
 CONFIG_FREERTOS_HZ=1000
 
-# A level's load is one step without a frame.
+# A stall: no picture and no piece of a file in this time (f_host_progress()).
+# The longest step without either was 11 s in 0.1.0, and is far below that now.
 CONFIG_TPK_CRASHLOG_STALL_SECONDS=60
+
+# Saved games write in small and large pieces: picolibc could then put one
+# byte behind the file's buffer.
+CONFIG_TPK_PICOLIBC_FIX=y
 
 # USB devices behind a hub; the pad and the mouse go to the game, not to the
 # BSP's queue.

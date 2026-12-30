@@ -11,6 +11,7 @@
 #include "../components/forsaken/port/f_pack.c"
 
 int64_t f_host_us(void) { return 0; }
+void    f_host_progress(void) {}
 void    f_log(const char* format, ...) {}
 #define CHECK(x) ((x) ? (void)0 : (fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x), exit(1)))
 static char names[64][64];

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+- When the app hangs or crashes, it restarts into the launcher and leaves a report in `/sd/forsaken/crash.txt`: which step of the start did not end, or where each task stood. In 0.1.0 and 0.1.1 the detector for a game that stands
+  still did nothing in the released app, and a start that hung would have stayed on a blue screen.
+- A start that fails shows its message in more cases, in place of a crash.
+- Each picture is made ready off the screen, and shown whole at the panel's refresh.
+- USB gamepads with twelve buttons (such as a Logitech F310 in its D mode) have the right button names.
+- Saved games, settings and the game's files of 0.1.0 and 0.1.1 work as they are.
+
 ## 0.1.1
 
 - Old Power Station, Tolchok Foundry and Ramqan's Lair start faster, and so do their saved games: the engine's search for the enemies' ways took up to 11 seconds there, without a picture. The ways that it finds are the same.

@@ -3,7 +3,7 @@
 #
 # Forsaken: the engine (ForsakenX with patches/engine.patch, from tools/get_engine.sh) and the badge's parts (port/).
 set(requires esp_timer esp_app_format esp_mm esp_psram esp_lcd esp_driver_dma esp_hw_support pthread fatfs nvs_flash badge-bsp
-    tpk_audio tpk_sdlog tpk_crashlog tpk_display tpk_badge_hid tpk_raster picolibc_put_fix)
+    tpk_audio tpk_sdlog tpk_crashlog tpk_display tpk_badge_hid tpk_raster tpk_picolibc_fix)
 
 set(engine ${CMAKE_CURRENT_LIST_DIR}/../../work/engine)
 file(READ ${CMAKE_CURRENT_LIST_DIR}/../../host/sources.txt names)

@@ -10,9 +10,9 @@ You need your own copy of the game, *Forsaken Remastered* from
 
 ## State
 
-Version 0.1.1: single player, all 32 missions of Forsaken Remastered, with sound, music and saved games. What was tested, and how:
+Version 0.1.2: single player, all 32 missions of Forsaken Remastered, with sound, music and saved games. What was tested, and how:
 
-- **Nobody has played this version by hand.** It is 0.1.0 with one repair, in the load of a mission. On a PC, 20 seconds of each mission without a player ended
+- **Nobody has played this version by hand.** It is 0.1.1 with a newer port kit: a report when the app hangs or crashes, and small repairs (`CHANGELOG.md`). 0.1.1 was 0.1.0 with one repair, in the load of a mission. On a PC, 20 seconds of each mission without a player ended
   in the same state with both. The tests on the badge below are of 0.1.0. Builds before 0.1.0 were played by hand, by the badge's owner on 28 December 2026: the menus with keys and gamepad,
   about two minutes in Volcano and, with build 9032019, 71 seconds in Bio-Lab, with a USB gamepad and with sound: "very playable".
 - **By script on the badge, 29 December 2026** (build 4ba67e5, the same game with a log): 30 of the 32 missions. All 30 started, saved, loaded that save,
@@ -90,6 +90,8 @@ Use a card reader: over USB this takes most of an hour. The tool was tried on Li
 to a card's folder that runs on the PC. **The Windows and macOS editions and systems were not tried.** The tool looks for
 `ForsakenEX.kpf` and the `.ogg` files of the music in any folder below the one that you give; if it does not find them in yours, please say so
 in an issue. The 1998 CD is not supported.
+
+When the app hangs for a minute, in the start for 20 seconds, or crashes, the badge restarts, writes `/sd/forsaken/crash.txt` and goes to the launcher. Please put that file in an issue.
 
 The app makes the folders `configs`, `pilots` (your settings), `savegame`, `scripts` and `logs` beside these files. When the game's files are not
 there it says what is missing.

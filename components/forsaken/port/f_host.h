@@ -13,6 +13,8 @@ extern "C" {
 const char* f_host_dir(void);  // the game's folder, absolute, without a slash at the end; "" for the current one
 const char* f_host_music_dir(void);  // where the folder music is: the same, but in a build for tests
 int64_t     f_host_us(void);
+void        f_host_progress(void);  // the game goes on: at each picture and each piece of a file. The badge restarts after 60 s without one
+uint32_t    f_host_longest_ms(void);  // between two of them, since the last call of this
 uint32_t    f_host_ms(void);  // the engine's clock
 void        f_host_sleep_ms(int ms);
 void        f_host_log(const char* line);

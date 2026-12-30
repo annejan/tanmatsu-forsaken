@@ -1,6 +1,21 @@
 # Notes: Forsaken on the Tanmatsu
 
-State on 2026-12-29: 0.1.0 is released. 0.1.1 is prepared, with one repair: three missions load faster (next section). Nobody has played 0.1.1 by hand. By script on the badge (test build of 118628b, 2026-12-29): the three missions start in 2.6, 4.5 and 4.6 s, load a save in 3.1, 2.2 and 2.5 s (10.5, 8.5 and 13.0 before), 0 of 5,883 refreshes late, 0 gaps in the music, and the old and new tables are the same there too: the old one takes 6.3 s in stableizers and 10.6 s in ramqan, the new one 0.05 s.
+State on 2026-12-30: 0.1.1 is released and in the store. 0.1.2 is prepared (next section): port kit 0.3.0. It has not run on a badge yet, and nobody has played it. 0.1.1 by script on the badge (test build of 118628b, 2026-12-29): the three missions start in 2.6, 4.5 and 4.6 s, load a save in 3.1, 2.2 and 2.5 s (10.5, 8.5 and 13.0 before), 0 of 5,883 refreshes late, 0 gaps in the music, and the old and new tables are the same there too: the old one takes 6.3 s in stableizers and 10.6 s in ramqan, the new one 0.05 s.
+
+## 0.1.2: a start and a game that hang leave a report
+
+- **The start.** `main/main.c` names its steps for `tpk_start.h`: settings, badge, card (each try), report, screen, input, files, engine, panel, sound, title. Each has 20 s, "title" 60 s, a message for the player 60 s. On the badge (0.1.1) the first picture
+  came 5 s after the reset, of which 1 s is after "sound". The first picture ends the limits (`f_start_over()`), and so does the way out to the launcher.
+- **The game.** The stall detector needs `CONFIG_FREERTOS_USE_TRACE_FACILITY`, which the release settings of 0.1.0 and 0.1.1 had off: it did nothing there. It is on now. `f_host_progress()` feeds it at each picture and at each piece of a file that is
+  read or written; 60 s without either is a stall.
+- **What could stand still without a hang.** Each round of the engine's main loop shows a picture, also in every menu, in the question for a new key, in the lists and between two missions (`RenderLoop()`, `render_flip()`); the engine waits for a player
+  nowhere else, and there are no films in the port. A load shows no picture but reads files. The step that did neither, for up to 11 s, was the enemies' table, gone since 0.1.1. The longest time without a picture or a file is in `run-result.txt` now.
+- **The report** is `/sd/forsaken/crash.txt`, in every build, with the version and the ELF. Only the ELF of the same build can read its addresses: the CI keeps it (`symbols-tanmatsu`). The engine's code in PSRAM is named to the kit without its constants (`_f_code_text_end`).
+- **The kit's repair of picolibc** (`CONFIG_TPK_PICOLIBC_FIX`) in place of the port's own copy, which is the same code.
+- **The panel has two buffers** (`num_fbs = 2`). With one, tpk_display of 0.1.1 drew into a third block of the same size and copied it; the kit now draws into the one that shows, where a picture can have a seam. Two buffers take the memory that 0.1.1 took.
+- `CONFIG_TPK_START_ENTRY` is off: this port had no entry point of its own, so nothing had to be replaced.
+- `run.txt` has two new words: `menu 75` (seconds in the first menu) and, in the build for tests, `hang` (the game stands still after the last mission: a report must follow after 60 s).
+
 
 ## All missions on the badge
 
@@ -66,8 +81,8 @@ The other 22 took at most 12 ms before and at most 2.5 now. Two runs differ by u
 The two versions also play the same: 32 missions, 20 seconds of flight with nobody at the keys, then a save, with 0.1.0 and with 0.1.1 on the PC (addresses not random). All pairs have the same size, and the only bytes that differ are
 addresses of objects and bytes that also differ between two runs of 0.1.0 (values that were never set). The format of a save did not change: 0.1.1 loaded the 32 saves of 0.1.0 through the menu.
 
-The program for the PC still stops with a wrong address when `configs` or one of the other four folders is not there (its message about the folder, then the engine's clean-up of models that were never loaded). 0.1.0 does the same. On the badge the
-app makes the folders before the engine starts, so a player does not meet it.
+The program for the PC stopped with a wrong address when `configs` or another folder was not there: the engine's clean-up released models that were never loaded. Repaired in 0.1.2 (`ReleaseModels()`, `ReleaseTitleModels()`), for a missing `data` and a `data` without its
+models, offsets or `bgobjects` as well: a message and exit code 1. On the badge the app makes the folders and looks for five files first, so a player met it only with an incomplete folder `data`.
 
 ## The build for the badge
 
@@ -262,7 +277,7 @@ at words and keeps a message where it is as long as it lives; the original puts 
 - The buffer of a file from `fopen()` in ESP-IDF 6.0.2 (picolibc 1.8.10) is `st_blksize` of the file, on FAT `CONFIG_FATFS_VFS_FSTAT_BLKSIZE`: 8192 in this app. 128 bytes (`BUFSIZ`) only when that option is 0. An earlier
   version of this bullet said 128 for every file and "3100 writes became 25"; it was about 50. A file from `funopen()` always has 128 bytes, inside the FILE itself (`calloc(208)`, buffer from byte 80 to the end of the block).
   So picolibc's fault with a full buffer (a byte behind it by the next `fputc()`/`fputs()`/`fprintf()`) hits a `funopen()` file far more often, and writes into the head of the next heap block. An own file layer over
-  `funopen()` needs the repair at link time. Source: disassembly of `funopen` and `__bufio_buffer_allocate_locked` in this app's ELF; `components/forsaken/port/f_pack.c`, disk_open(); `components/picolibc_put_fix`. Badge: no. Belongs: storage-memory.md.
+  `funopen()` needs the repair at link time. Source: disassembly of `funopen` and `__bufio_buffer_allocate_locked` in this app's ELF; `components/forsaken/port/f_pack.c`, disk_open(); the kit's `tpk_picolibc_fix`. Badge: no. Belongs: storage-memory.md.
 - When an engine leaves out things that it does not know, keep their place in the table: files name things by number. It mended seven missions out of nine together with two small rules. Source: NOTES.md "Missions without a reachable end", `enemies.c` KeepMissingEnemy(). Badge: no. Belongs: choosing.md.
 - Whether a mission can end is a question of data: dump triggers, doors and rooms after loading and compute what can be reached. The levels that are surely good are the test of the method.
   Source: NOTES.md, the same. Badge: no. Belongs: choosing.md.

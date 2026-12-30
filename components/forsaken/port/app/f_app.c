@@ -31,6 +31,7 @@
 #include "tpk_crashlog.h"
 #include "tpk_display.h"
 #include "tpk_sdlog.h"
+#include "tpk_start.h"
 
 static const char TAG[] = "forsaken";
 
@@ -44,6 +45,7 @@ static char         last_message[200];  // the engine's last word to the player
 static void fatal(const char* message) {
     ESP_LOGE(TAG, "%s", message);
     tpk_sdlog_flush();
+    tpk_start_step_limit("message", 60);  // for the player to read; does nothing after the start
     f_screen_show(message, "Goes back to the launcher in 15 s");
     vTaskDelay(pdMS_TO_TICKS(15000));
     f_tanmatsu_quit();
@@ -167,14 +169,37 @@ bool f_host_panel(uint16_t** buffers, int n, int w, int h) {
             return false;
         }
     }
+    tpk_start_step("panel");
     const esp_err_t e = tpk_display_init(w, h);
     ESP_LOGI(TAG, "Pictures of %d x %d on the panel: %s", w, h, esp_err_to_name(e));
     panel_on = e == ESP_OK;
     return panel_on;
 }
-void f_host_show(const uint16_t* rgb565) {
-    f_refresh_picture();
+void f_start_over(void) {
+    static atomic_flag over = ATOMIC_FLAG_INIT;
+    if (!atomic_flag_test_and_set(&over)) {
+        tpk_start_done();
+        ESP_LOGI(TAG, "The start is over");
+    }
+}
+// The stall detector restarts the badge after CONFIG_TPK_CRASHLOG_STALL_SECONDS without this. The engine shows pictures in
+// flight, in every menu and between two missions, and waits for the player nowhere without them. A load shows none: it
+// reads files, or computes, which takes at most some seconds.
+static atomic_uint progress_ms, longest_ms;
+void f_host_progress(void) {
     tpk_crashlog_progress();
+    const uint32_t now = f_host_ms(), gap = now - atomic_exchange(&progress_ms, now);
+    if (gap < 0x80000000u && gap > atomic_load(&longest_ms)) {
+        atomic_store(&longest_ms, gap);
+    }
+}
+uint32_t f_host_longest_ms(void) {
+    return atomic_exchange(&longest_ms, 0);
+}
+void f_host_show(const uint16_t* rgb565) {
+    f_start_over();
+    f_refresh_picture();
+    f_host_progress();
     tpk_display_present_async(rgb565);
 }
 bool f_host_picture_busy(const uint16_t* rgb565) {
@@ -252,6 +277,7 @@ static void music_main(void* arg) {
     }
 }
 bool f_host_sound(void (*mix)(int16_t* stereo, int frames)) {
+    tpk_start_step("sound");
     sound_fill = mix;
     sound_lock = xSemaphoreCreateMutex();
     // Above the drawing (4), which can fill core 1; it mostly waits for the card
@@ -273,6 +299,7 @@ bool f_host_sound(void (*mix)(int16_t* stereo, int frames)) {
     if (sound_on) {
         sound_way();
     }
+    tpk_start_step_limit("title", 60);  // to the first picture: 1.2 s from data.fpk; the folder data has 5000 files and is slower
     return sound_on;
 }
 void f_host_sound_lock(bool on) {
@@ -360,6 +387,7 @@ static void game_main(void* arg) {
     (void)arg;
     game_task = xTaskGetCurrentTaskHandle();
     static char error[400];
+    tpk_start_step("files");
     if (!files_there(error, sizeof(error))) {
         fatal(error);
     }
@@ -370,6 +398,7 @@ static void game_main(void* arg) {
         snprintf(path, sizeof(path), F_OWN_DIR "/%s", folders[i]);
         mkdir(path, 0777);
     }
+    tpk_start_step("engine");
     if (!copy_data_images()) {
         fatal("This build of the app is not complete.");
     }
@@ -385,6 +414,7 @@ static void game_main(void* arg) {
 
 void f_tanmatsu_start(void) {
     heap_caps_register_failed_alloc_callback(alloc_failed);
+    tpk_start_step("input");
     raise_key_tasks();
     f_input_start();
     // Above the drawing (4), which can fill core 1
@@ -410,6 +440,7 @@ void f_tanmatsu_quit(void) {
         }
     }
     tpk_crashlog_pause(true);
+    f_start_over();
     ESP_LOGI(TAG, "Quitting to the launcher");
     // When a step below hangs, the badge still goes back.
     const esp_timer_create_args_t args  = {.callback = restart_now, .name = "f-quit"};

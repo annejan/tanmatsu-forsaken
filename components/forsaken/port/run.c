@@ -17,6 +17,8 @@
 //                 that stopped the app (run_at.h), and each mission writes a line into run-result.txt
 //   menus         every menu and every line where the cursor comes, in the log
 //   music 5       the volume of the music, 0 to 10
+//   menu 75       so many seconds in the first menu, before the first mission
+//   hang          make build TEST=1 only: after the last mission nothing goes on, for the stall detector's report
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,8 +73,8 @@ bool f_binding_a_key(void) {
 // ---- run.txt ----
 #define MISSIONS_MAX 40
 static char wanted[MISSIONS_MAX][32];
-static int  missions[MISSIONS_MAX], mission_count, still_s = 20, view_ms = 250, limit_s, music = -1, save_s, rooms_s, watchdog_s;
-static bool fly, end, log_menus;
+static int  missions[MISSIONS_MAX], mission_count, still_s = 20, view_ms = 250, limit_s, music = -1, save_s, rooms_s, watchdog_s, menu_s;
+static bool fly, end, log_menus, hang;
 static void read_run(void) {
     FILE* f = file_open("run.txt", "r");
     char  line[80], word[20], name[32];
@@ -92,6 +94,8 @@ static void read_run(void) {
         rooms_s = !strcasecmp(word, "rooms") ? n : rooms_s;
         watchdog_s = !strcasecmp(word, "watchdog") ? n : watchdog_s;
         music   = !strcasecmp(word, "music") ? n : music;
+        menu_s  = !strcasecmp(word, "menu") ? n : menu_s;
+        hang |= !strcasecmp(word, "hang");
         fly |= !strcasecmp(word, "fly");
         end |= !strcasecmp(word, "end");
         log_menus |= !strcasecmp(word, "menus");
@@ -306,9 +310,9 @@ static void     result(const char* name, const char* how) {
     f_host_refreshes(&refreshes, &late);
     f_host_memory(&m);
     f_music_stats(&b);
-    f_run_result("%s: %s after %u s | start %u ms%s%s | %u refreshes, %u late | %u music gaps | lowest PSRAM %u kB since the start of the app", name, how,
+    f_run_result("%s: %s after %u s | start %u ms%s%s | %u refreshes, %u late | %u music gaps | longest %u ms without a picture or a file | lowest PSRAM %u kB since the start of the app", name, how,
                  (unsigned)(f_host_ms() - mission_ms) / 1000, (unsigned)start_took, saved, speeds, (unsigned)(refreshes - refreshes_was), (unsigned)(late - late_was),
-                 (unsigned)(b.gaps - gaps_was), (unsigned)(m.psram_lowest / 1000));
+                 (unsigned)(b.gaps - gaps_was), (unsigned)f_host_longest_ms(), (unsigned)(m.psram_lowest / 1000));
     refreshes_was = refreshes, late_was = late, gaps_was = b.gaps;
     speeds[0] = saved[0] = 0;
 }
@@ -358,7 +362,7 @@ void run_frame(void) {
         QuitRequested = over = true;
         return;
     }
-    bool go = mission_count > 0 && step < 0 && frame > 3;
+    bool go = mission_count > 0 && step < 0 && frame > 3 && now - start_ms >= (uint32_t)menu_s * 1000;
     if (step >= 0 && f_in_flight() && LevelNum == missions[step]) {
         there_ms = now, began = true;
     } else if (began && !fly && saving != LOADING && now - there_ms > 5000) {  // the last mission ends by itself when a view stands at its exit
@@ -417,7 +421,8 @@ void run_frame(void) {
                 f_run_result("%s: STOPPED THE APP, see the log before", name);
                 step = at;  // and on with the one after it
             } else if (watchdog_s > 0) {
-                f_run_result("A run of %d missions starts", mission_count);
+                f_run_result("A run of %d missions starts, after %u s and %d pictures in the menu, longest %u ms without a picture or a file", mission_count,
+                             (unsigned)(now - start_ms) / 1000, frame, (unsigned)f_host_longest_ms());
             }
         } else {
             result(ShortLevelNames[missions[step]], how);
@@ -433,6 +438,11 @@ void run_frame(void) {
             }
             step = mission_count - 1;
             over = true;
+#ifdef FORSAKEN_TEST
+            while (hang) {
+                f_host_sleep_ms(1000);
+            }
+#endif
             if (end) {
                 QuitRequested = true;
             }

@@ -7,7 +7,9 @@
 //
 // The order is the port kit's (examples/minimal/main/main.c): the crash
 // record first, then the SD log, the build stamp and the report. A run after
-// a crash only reports it and goes back to the launcher.
+// a crash, a stall or a start that hung only reports it, in crash.txt, and
+// goes back to the launcher. Each step of the start has a name and a time
+// limit (tpk_start.h) until the game shows its first picture.
 
 #include <stdio.h>
 #include <sys/stat.h>
@@ -26,13 +28,17 @@
 #include "run_at.h"
 #include "tpk_crashlog.h"
 #include "tpk_sdlog.h"
+#include "tpk_start.h"
 
 static const char TAG[] = "main";
 
 #define MAX_FILES 20
 
+extern const uint8_t f_code_area[], _f_code_text_end[];  // the engine's code in PSRAM (psram_code/)
+
 static void fatal_message(const char* message) {
     ESP_LOGE(TAG, "%s", message);
+    tpk_start_step_limit("message", 60);
     f_screen_show(message, "Goes back to the launcher in 10 s");
     vTaskDelay(pdMS_TO_TICKS(10000));
     bsp_device_restart_to_launcher();
@@ -43,6 +49,7 @@ static void fatal_message(const char* message) {
 static esp_err_t mount_sd_card(void) {
     esp_err_t err = ESP_FAIL;
     for (int attempt = 0; attempt < 3; attempt++) {
+        tpk_start_step("card");
         err = bsp_storage_mount_advanced(BSP_STORAGE_TYPE_SDCARD, F_SD_MOUNT, MAX_FILES, false);
         if (err == ESP_OK) {
             return ESP_OK;
@@ -55,8 +62,9 @@ static esp_err_t mount_sd_card(void) {
 
 void app_main(void) {
     // A watchdog reset can come without a record: that run is over too.
-    const bool crashed = tpk_crashlog_pending() || tpk_crashlog_previous_reset_crashed();
+    const bool crashed = tpk_start_begin() || tpk_crashlog_previous_reset_crashed();
 
+    tpk_start_step("settings");
     // Never erase NVS here: the launcher's settings (WiFi) live in it.
     nvs_flash_init();
     f_launcher_volumes();  // here: this stack is in internal memory, and no interrupt of the panel comes while the cache is off
@@ -65,9 +73,10 @@ void app_main(void) {
         .display =
             {
                 .requested_color_format = BSP_DISPLAY_COLOR_FORMAT_16_565RGB,
-                .num_fbs                = 1,
+                .num_fbs                = 2,  // the PPA draws into one while the other is on screen
             },
     };
+    tpk_start_step("badge");
     esp_err_t res = bsp_device_initialize(&bsp_configuration);
     if (res != ESP_OK) {
         ESP_LOGE(TAG, "Failed to initialize the BSP: %s", esp_err_to_name(res));
@@ -84,6 +93,7 @@ void app_main(void) {
         return;
     }
 
+    tpk_start_step("report");
     mkdir(F_GAME_DIR, 0777);
     mkdir(F_OWN_DIR, 0777);
 #ifndef FORSAKEN_RELEASE
@@ -100,8 +110,7 @@ void app_main(void) {
     ESP_LOGI(TAG, "Forsaken %s, ELF %s", app->version, elf);
 
     // A crash early in start-up must not take its own report with it.
-    tpk_crashlog_report();
-    tpk_crashlog_report_stall();
+    tpk_crashlog_report_file(F_CRASH);  // in every build; a start after a good run leaves the file alone
     tpk_sdlog_flush();
     if (crashed) {
         ESP_LOGW(TAG, "The previous run crashed (reset reason %d)", (int)esp_reset_reason());
@@ -115,7 +124,9 @@ void app_main(void) {
         return;
     }
 
+    tpk_start_step("screen");
     f_screen_show("Forsaken is starting...", F_FOOTER);
     tpk_sdlog_flush();
+    tpk_crashlog_code_range(f_code_area, _f_code_text_end);
     f_tanmatsu_start();
 }

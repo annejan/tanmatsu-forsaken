@@ -44,7 +44,7 @@ jobs:
           git config --global --add safe.directory '*'
           # ForsakenX from its own repository, at the commit that patches/engine.patch is for
           tools/get_engine.sh
-          # The release build: no log, crash report or other debugging aids.
+          # The release build: no log. What a crash or a hang leaves is crash.txt on the card.
           make build DEVICE=${{ matrix.device }} RELEASE=1 IDF_PATH="$IDF_PATH" IDF_SOURCE="$IDF_PATH/export.sh"
           cp build/${{ matrix.device }}-release/application.bin forsaken-${{ matrix.device }}.bin
           cp build/${{ matrix.device }}-release/application.elf forsaken-${{ matrix.device }}.elf
