@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3
+
+- With a Stadia controller each trigger also did what the other one does: the first and the second weapon fired together. Now the right trigger fires the first weapon and the left one the second. Other controllers did not have this fault.
+- tanmatsu-port-kit 0.4.3.
+
+Tested on a PC with the reports of a real Stadia controller, in the port kit's own test. Not played by hand.
+
 ## 0.1.2
 
 - When the app hangs or crashes, it restarts into the launcher and leaves a report in `/sd/forsaken/crash.txt`: which step of the start did not end, or where each task stood. In 0.1.0 and 0.1.1 the detector for a game that stands
